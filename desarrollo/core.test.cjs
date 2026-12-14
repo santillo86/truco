@@ -223,7 +223,8 @@ test('envido: está primero, real envido y puntos', () => {
   assert.ok(!g.declareTantos('rival', 'tantos').ok);
   g.declareTantos('yo', 'tantos');
   const ev = g.declareTantos('rival', 'buenas').events.find((e) => e.type === 'envido');
-  assert.strictEqual(ev.winner, 'yo'); assert.strictEqual(ev.points, 5); assert.strictEqual(g.scores.yo, 5);
+  assert.strictEqual(ev.winner, 'yo'); assert.strictEqual(ev.points, 5); assert.strictEqual(g.scores.yo, 0);   // se anota al mostrar, al final de la mano
+  assert.ok(g.envido.result.pendiente);
   assert.deepStrictEqual(g.pending.map((p) => p.family), ['truco']);   // vuelve el truco pendiente
   assert.ok(!g.sing('envido', 'yo').ok);
 });
@@ -354,7 +355,7 @@ test('tantos: la mano dice primero, el pie gana solo si supera; empate gana la m
   assert.strictEqual(g.actor(), 'yo');
   const r = g.declareTantos('yo', 'tantos');
   assert.strictEqual(r.events.find((e) => e.type === 'envido').winner, 'yo');
-  assert.strictEqual(g.scores.yo, 2); assert.strictEqual(g.actor(), 'rival');   // vuelve el turno de la mano
+  assert.strictEqual(g.scores.yo, 0); assert.strictEqual(g.actor(), 'rival');   // vuelve el turno de la mano; los 2 se anotan al mostrar
   // empate: 27 y 27 → gana la mano
   g = fixedGame(['7-oros', 'sota-oros', '4-copas'], ['7-bastos', '12-bastos', '1-copas'], 'yo');
   g.sing('envido', 'rival'); g.sing('quiero', 'yo');
@@ -419,4 +420,55 @@ test('si el punto de la mano salta mientras llevás una carta, el salto no cuent
   m.rebase(r.t + 33, { x: 0.005, z: 0.16 }, 0);
   r = run(m, q, hold({ x: 0.005, z: 0.16 }, 0.15, 20), r.t);
   assert.ok(!r.evs.some((e) => e.type === 'throw'), JSON.stringify(r.evs.map((e) => e.type)));
+});
+
+test('envido: el que gana muestra sus cartas al final de la mano y recién ahí se anota', () => {
+  // yo 33 (7 y 6 de oros), rival 29; gano el envido y la mano
+  const g = fixedGame(['7-oros', '6-oros', '4-copas'], ['5-bastos', '4-bastos', '12-copas'], 'yo');
+  g.sing('envido', 'yo'); g.sing('quiero', 'rival'); g.declareTantos('yo', 'tantos'); g.declareTantos('rival', 'buenas');
+  assert.deepStrictEqual(g.envidoPorMostrar('yo').map((c) => c.id).sort(), ['6-oros', '7-oros']);
+  assert.strictEqual(g.scores.yo, 0);
+  g.play('yo', '7-oros');                                          // una de las dos ya quedó a la vista
+  assert.deepStrictEqual(g.envidoPorMostrar('yo').map((c) => c.id), ['6-oros']);
+  g.play('rival', '12-copas'); g.play('yo', '4-copas');
+  const r = g.play('rival', '4-bastos');                           // gano la primera y empato la segunda: termina la mano
+  const m = r.events.find((e) => e.type === 'muestra');
+  assert.ok(m && m.by === 'yo' && !m.forfeit && m.to === 'yo');
+  assert.deepStrictEqual(m.enMano, ['6-oros']);                    // la que no se jugó se da vuelta al final
+  assert.ok(r.events.findIndex((e) => e.type === 'muestra') < r.events.findIndex((e) => e.type === 'handEnd'));   // primero el envido
+  assert.strictEqual(g.scores.yo, 2 + 1);
+});
+
+test('envido: si el ganador se va al mazo sin mostrar, pierde los tantos y van al otro', () => {
+  let g = fixedGame(['7-oros', '6-oros', '4-copas'], ['5-bastos', '4-bastos', '12-copas'], 'yo');
+  g.sing('envido', 'yo'); g.sing('quiero', 'rival'); g.declareTantos('yo', 'tantos'); g.declareTantos('rival', 'buenas');
+  const r = g.sing('mazo', 'yo');
+  const m = r.events.find((e) => e.type === 'muestra');
+  assert.ok(m.forfeit); assert.strictEqual(m.to, 'rival');
+  assert.strictEqual(g.scores.rival, 2 + 1); assert.strictEqual(g.scores.yo, 0);
+  // con las dos cartas ya jugadas, irse al mazo no le quita nada
+  g = fixedGame(['7-oros', '6-oros', '4-copas'], ['1-espadas', '4-bastos', '12-copas'], 'yo');
+  g.sing('envido', 'yo'); g.sing('quiero', 'rival'); g.declareTantos('yo', 'tantos'); g.declareTantos('rival', 'buenas');
+  g.play('yo', '7-oros'); g.play('rival', '4-bastos'); g.play('yo', '6-oros'); g.play('rival', '1-espadas');
+  assert.strictEqual(g.envidoPorMostrar('yo').length, 0);
+  assert.ok(!g.sing('mazo', 'yo').events.find((e) => e.type === 'muestra').forfeit);
+  assert.strictEqual(g.scores.yo, 2);
+  // el que pierde el envido se va al mazo: el ganador muestra y cobra igual
+  g = fixedGame(['7-oros', '6-oros', '4-copas'], ['5-bastos', '4-bastos', '12-copas'], 'yo');
+  g.sing('envido', 'yo'); g.sing('quiero', 'rival'); g.declareTantos('yo', 'tantos'); g.declareTantos('rival', 'buenas');
+  g.sing('mazo', 'rival'); assert.strictEqual(g.scores.yo, 2 + 1);
+  // se acabó el tiempo (mazo automático): muestra igual, no castiga
+  g = fixedGame(['7-oros', '6-oros', '4-copas'], ['5-bastos', '4-bastos', '12-copas'], 'yo');
+  g.sing('envido', 'yo'); g.sing('quiero', 'rival'); g.declareTantos('yo', 'tantos'); g.declareTantos('rival', 'buenas');
+  g.sing('mazo', 'yo', { mostrar: true }); assert.strictEqual(g.scores.yo, 2);
+  // sin pareja de palo se muestra la carta más alta
+  assert.deepStrictEqual(E.envidoCards([card('12-copas'), card('3-bastos'), card('5-oros')]).map((c) => c.id), ['5-oros']);
+});
+
+test('envido: si con los tantos se gana la partida, se muestra y se anota enseguida', () => {
+  const g = fixedGame(['7-oros', '6-oros', '4-copas'], ['5-bastos', '4-bastos', '12-copas'], 'yo');
+  g.scores = { yo: 28, rival: 10 };
+  g.sing('envido', 'yo'); g.sing('quiero', 'rival'); g.declareTantos('yo', 'tantos');
+  const r = g.declareTantos('rival', 'buenas');
+  assert.ok(r.events.some((e) => e.type === 'muestra')); assert.strictEqual(g.over, 'yo');
 });

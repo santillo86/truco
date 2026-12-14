@@ -117,8 +117,8 @@ const View = {
     let R, fw;
     if (!four) {
       // de a 2: el borde de la mesa queda justo debajo del lugar del rival; si sobra alto, ese lugar crece (hasta 30 %).
-      // Las cartas jugadas van de x ±0,18 (1ª baza a la izquierda, 3ª a la derecha), más media carta un poco girada.
-      const { x0, x1, y1 } = proj([[-0.222, -0.15], [0.222, -0.15], [-0.222, 0.014], [0.222, 0.014]]);
+      // Las cartas jugadas van de x ±0,134 (1ª baza a la izquierda, 3ª a la derecha), más media carta grande un poco girada.
+      const XE = 0.192, { x0, x1, y1 } = proj([[-XE, -0.17], [XE, -0.17], [-XE, 0.03], [XE, 0.03]]);
       const R0 = st + Math.round(Math.max(112, Math.min(200, vh * 0.22)));
       fw = Math.min((vw * 0.97) / (x1 - x0), ((bottom - R0) / (y1 - RIM)) * this.ASPECT);
       const fh = fw / this.ASPECT, slack = bottom - R0 - (y1 - RIM) * fh;
@@ -268,9 +268,12 @@ const qFlatUp = (yaw) => qAxis(AY, yaw).multiply(qAxis(AX, -Math.PI / 2));      
 const qFlatDown = (yaw) => qAxis(AY, yaw).multiply(qAxis(AX, Math.PI / 2));      // boca abajo
 
 // Mazo sobre la mesa (a la derecha) y columnas de cada baza (mi carta adelante, la del rival atrás)
-const DECK_POS = IS_PHONE ? new V3(0.215, 0, -0.2) : new V3(0.3, 0, -0.15);
-const TABLE_SCALE = 1.2;     // las cartas jugadas se ven un poco más grandes, para leerlas bien desde tu lugar
-const SLOT = (owner, k) => Mesa4.on ? slot4(owner, k) : ({ x: (k - 1) * 0.15 + (owner === 'yo' ? 0.027 : -0.027), z: owner === 'yo' ? -0.047 : -0.093 });
+const DECK_POS = IS_PHONE ? new V3(0.172, 0, -0.218) : new V3(0.3, 0, -0.15);
+// las cartas jugadas se ven un poco más grandes, para leerlas bien desde tu lugar. En el celular, bastante más grandes
+// y con las columnas más juntas: así la mesa se encuadra más de cerca y se leen sin esfuerzo.
+const tableScale = () => (IS_PHONE && !Mesa4.on ? 1.55 : 1.2);   // de a 4 la mesa va entera: tamaño de siempre
+const COL = IS_PHONE ? { dx: 0.122, off: 0.012 } : { dx: 0.15, off: 0.027 };
+const SLOT = (owner, k) => Mesa4.on ? slot4(owner, k) : ({ x: (k - 1) * COL.dx + (owner === 'yo' ? COL.off : -COL.off), z: owner === 'yo' ? -0.047 : -0.093 });
 const deckMesh = new THREE.Group(); scene.add(deckMesh);
 {
   // Un mazo de verdad: esquinas redondeadas como las cartas, el canto con las capas de cartón, unas cartas de arriba
@@ -319,7 +322,8 @@ const deckMesh = new THREE.Group(); scene.add(deckMesh);
 // El mazo queda a la derecha del que repartió: así se ve quién da la próxima (reparte el pie; la próxima, el otro)
 const DECK_SPOT = IS_PHONE
   // en el celular la mesa se ve angosta: el mazo descansa más adentro y más al fondo, para que se vea entero
-  ? { yo: { x: 0.215, z: -0.2, yaw: 0.35 }, rival: { x: -0.215, z: -0.21, yaw: 0.35 + Math.PI } }
+  // (atravesado y bien al fondo: con las cartas jugadas más grandes, así no las pisa)
+  ? { yo: { x: 0.172, z: -0.218, yaw: Math.PI / 2 - 0.12 }, rival: { x: -0.172, z: -0.218, yaw: -Math.PI / 2 - 0.12 } }
   : { yo: { x: 0.3, z: -0.07, yaw: 0.35 }, rival: { x: -0.3, z: -0.23, yaw: 0.35 + Math.PI } };
 // delante de cada uno, donde se mezcla y se reparte (vos lo ves abajo, en primera persona; el rival, enfrente)
 const DECK_FRONT = IS_PHONE
@@ -517,7 +521,7 @@ const Rig = {
           const f = clamp((Mouse.start.z - h.z - 0.02) / 0.07, 0, 1);
           if (f > 0) {
             const T = new V3(Mouse.table.x, 0.025 + 0.02 * (1 - f), Mouse.table.z), qT = qFlatUp(clamp(h.vx * 0.2, -0.3, 0.3)).multiply(qAxis(AX, 0.25));
-            target.pos = target.pos.clone().lerp(T, easeInOutCubic(f)); target.quat = target.quat.clone().slerp(qT, easeInOutCubic(f)); c.mouseScale = THREE.MathUtils.lerp(1, TABLE_SCALE, f);
+            target.pos = target.pos.clone().lerp(T, easeInOutCubic(f)); target.quat = target.quat.clone().slerp(qT, easeInOutCubic(f)); c.mouseScale = THREE.MathUtils.lerp(1, tableScale(), f);
           } else c.mouseScale = 1;
         }
         c.dim += (1 - c.dim) * 0.2;
@@ -546,8 +550,8 @@ const Rig = {
       }
       // escala: más grande sobre la mesa
       const onTable = c.mode === 'jugada' || (c.mode === 'vuelo' && c.anim && c.anim.toTable);
-      let sTarget = onTable ? TABLE_SCALE : c.mode === 'sostenida' && Mouse.dragging ? (c.mouseScale || 1) : 1;
-      if (c.mode === 'vuelo' && c.anim && c.anim.phase === 'aire') sTarget = THREE.MathUtils.lerp(c.anim.s0, TABLE_SCALE, clamp(c.anim.t / c.anim.T, 0, 1));
+      let sTarget = onTable ? tableScale() : c.mode === 'sostenida' && Mouse.dragging ? (c.mouseScale || 1) : 1;
+      if (c.mode === 'vuelo' && c.anim && c.anim.phase === 'aire') sTarget = THREE.MathUtils.lerp(c.anim.s0, tableScale(), clamp(c.anim.t / c.anim.T, 0, 1));
       c.scale += (sTarget - c.scale) * (c.mode === 'vuelo' ? 1 : 1 - Math.exp(-dt * 10));
       // sombra mínima sobre la carta de abajo (en el abanico, salvo la de más atrás, y en la mesa)
       const fk = fan.get(c.id);
@@ -1168,7 +1172,11 @@ const Director = {
   afterChange() {
     renderCantos(); Turn.sync(); renderTantos();
     if (Net.role === 'host') Net.flush();
-    if (game.over) return this.gameOver();
+    if (game.over) {
+      const w = (this.muestraUntil || 0) - performance.now();
+      if (w > 0) { clearTimeout(this.overTimer); this.overTimer = setTimeout(() => this.gameOver(), w); return; }
+      return this.gameOver();
+    }
     if (game.handOver || !this.vsBot) return;                             // con una persona, el rival juega solo
     // los tiempos de la compu son al azar y no dependen de sus cartas (no delatan si tiene buena o mala mano)
     if (game.declare) { if (game.actor() === 'rival') this.schedule(() => this.botDeclare(), 1200 + Math.random() * 700); return; }
@@ -1202,6 +1210,7 @@ const Director = {
         const txt = ev.winner === 'parda' ? 'Parda' : ev.winner === 'yo' ? 'Baza para vos' : `Baza para ${RIVAL()}`;
         setTimeout(() => UI.hint(txt, 1600), 350);
       } else if (ev.type === 'envido') this.showEnvido(ev);
+      else if (ev.type === 'muestra') this.showMuestra(ev);
       else if (ev.type === 'declarar') {
         Banner.show('Envido querido', ev.first === 'yo' ? 'Sos mano: decí tus tantos' : `Es mano ${RIVAL()}: dice primero`, { resp: true, ms: 2200 });
         if (ev.first === 'yo') UI.hint(Voice.on ? 'Decí tus tantos en voz alta, o tocá «Tengo…».' : 'Tocá «Tengo…» para decir tus tantos.', 3200);
@@ -1223,14 +1232,42 @@ const Director = {
   },
   showEnvido(ev) {
     if (ev.refused) { Anotador.sync(game.scores); History.envido(ev.winner); return; }
-    // resultado del envido después de la declaración: sin mostrar las cartas del rival
+    // resultado del envido después de la declaración: las cartas se muestran al final de la mano y ahí se anotan los puntos
     setTimeout(() => {
-      const who = ev.winner === 'yo' ? `Envido para vos · +${ev.points}` : `Envido para ${RIVAL()} · +${ev.points}`;
+      const later = ev.pendiente && !game.over;
+      const who = ev.winner === 'yo' ? `${ev.points} para vos${later ? ' · mostrás al final' : ''}` : `${ev.points} para ${RIVAL()}${later ? ' · muestra al final' : ''}`;
       const sd = ev.said || {}, tie = typeof sd.yo === 'number' && sd.yo === sd.rival;
       Banner.show(ev.winner === 'yo' ? '¡Envido tuyo!' : `Envido de ${RIVAL()}`, `${who}${tie ? ' · empate: gana la mano' : ''}`, { resp: true, ms: 2800 });
       Anotador.sync(game.scores);
     }, 1300);
     History.envido(ev.winner);
+  },
+  // El que ganó el envido muestra las cartas de sus tantos (las que ya jugó, más las que tenía en la mano).
+  // Si se fue al mazo sin mostrarlas, no se ven y los puntos van al otro.
+  showMuestra(ev) {
+    const mine = ev.by === 'yo', other = Net.role ? 'tu amigo' : 'la compu', toWho = ev.to === 'yo' ? 'vos' : other;
+    this.muestraUntil = performance.now() + (ev.forfeit ? 2400 : 3300);
+    if (ev.forfeit) {
+      setTimeout(() => { Banner.show('Sin mostrar, no vale', `${mine ? 'Te fuiste' : `Se fue ${other}`} al mazo sin mostrar · ${ev.points} para ${toWho}`, { resp: true, ms: 2600 }); Anotador.sync(game.scores); }, 250);
+      return;
+    }
+    const cards = ev.cards.map((c, i) => {
+      const hand = ev.enMano.includes(c.id), o = i - (ev.cards.length - 1) / 2;
+      return `<figure class="${hand ? 'flip' : 'played'}" style="--r:${o * 7}deg;--d:${i * 140}ms"><img src="${cardURL(c)}" alt="${cardName(c)}"><figcaption>${hand ? '' : 'en la mesa'}</figcaption></figure>`;
+    }).join('');
+    $('muestraWho').textContent = mine ? 'Mostrás tus tantos' : `Muestra ${other}`;
+    $('muestraPts').textContent = ev.value;
+    $('muestraCards').innerHTML = cards;
+    $('muestraNote').textContent = `+${ev.points} de envido para ${toWho}`;
+    Banner.hide();
+    const m = $('muestra'); m.classList.remove('show'); void m.offsetWidth; m.classList.add('show');
+    clearTimeout(this.muestraTimer); this.muestraTimer = setTimeout(() => m.classList.remove('show'), 3200);
+    setTimeout(() => Anotador.sync(game.scores), 900);
+    if (!mine) {
+      const names = ev.cards.map(cardName).join(' y ');
+      RivalCard.set(`Mis ${ev.value}: ${names}`, true, 3600);
+      if (this.vsBot && settings.frases !== false && Math.random() < 0.5) Talk.say(`Ahí tenés, ${NUM_SAY(ev.value)}`);
+    }
   },
   // Tus tantos (botón, voz o tiempo cumplido)
   declare(what, source) {
@@ -1251,18 +1288,14 @@ const Director = {
     clearTimeout(this.botTimer);
     const why = { bazas: '', 'no quiero': ' · no quiso', mazo: ' · al mazo', tiempo: ' · se acabó el tiempo' }[ev.reason] ?? '';
     History.hand(ev); if (this.vsBot) Perfil.learn(game);   // la compu aprende cómo jugás
-    const er = game.envido.result;
-    if (this.vsBot && er && !er.refused && er.winner === 'rival' && typeof er.said?.rival === 'number') {   // muestra las cartas que justifican sus tantos
-      const pr = envidoCards(game.dealt.rival);
-      setTimeout(() => RivalCard.set(`Mis ${er.said.rival}: ${pr.map(cardName).join(' y ')}`, true, 4200), 3300);
-    }
+    const md = Math.max(0, (this.muestraUntil || 0) - performance.now());   // si se mostró el envido, el cartel de la mano va después
     setTimeout(() => {
       Banner.show(ev.winner === 'yo' ? `+${ev.points} para vos` : `+${ev.points} para ${RIVAL()}`, `Mano terminada${why}`, { resp: true, ms: 2600 });
       Anotador.sync(game.scores);
       if (this.vsBot) { const f = frase(ev.winner === 'rival' ? 'ganaMano' : 'pierdeMano'); RivalCard.set(f, true, 2600); if (Math.random() < 0.6) Talk.say(f); }
-    }, 700);
+    }, 700 + md);
     if (machine.state === STATES.AGARRE || machine.state === STATES.ARRASTRE) machine.reset();
-    this.nextTimer = setTimeout(() => { Rig.gather(); if (Net.role === 'guest') return; this.nextTimer = setTimeout(() => (game.over ? this.gameOver() : this.startHand()), 1300); }, 3200);
+    this.nextTimer = setTimeout(() => { Rig.gather(); if (Net.role === 'guest') return; this.nextTimer = setTimeout(() => (game.over ? this.gameOver() : this.startHand()), 1300); }, 3200 + md);
   },
   gameOver() {
     Turn.sync();
@@ -1302,6 +1335,14 @@ const Director = {
     if (Mesa4.on) return Mesa4.sing(key, source);
     if (this.paused) { UI.hint('La partida está en pausa.', 1600); return; }
     const via = source === 'voz' ? ' · por voz' : '';
+    // ganaste el envido y no mostraste: irse al mazo te hace perder esos puntos. La primera vez se avisa.
+    if (key === 'mazo' && game.envidoPorMostrar('yo').length && performance.now() - (this.mazoWarn || 0) > 8000) {
+      this.mazoWarn = performance.now();
+      const pts = game.envido.result.points, other = Net.role ? 'tu amigo' : 'la compu';
+      Banner.show('¿Sin mostrar?', `Perdés los ${pts} del envido · tocá de nuevo para irte`, { resp: true, ms: 3200 });
+      setTimeout(() => UI.hint(`Ganaste el envido: si te vas al mazo sin mostrar, los ${pts} son para ${other}. Repetí «al mazo» para irte igual.`, 5000), 450);
+      return;
+    }
     if (Net.role === 'guest') {
       if (!canSing(key)) { const snap = snapGame(), r = game.sing(key, 'yo'); Object.assign(game, JSON.parse(snap)); if (r.reason) UI.hint(r.reason, 2600); return; }
       const info = CANTO_INFO[key]; Net.act({ a: 'sing', key });
@@ -1340,7 +1381,8 @@ const Director = {
   },
   botRespond() {
     this.undoSnap = null; RivalCard.last = '';
-    const ans = Bot.respond(game); if (!ans) return;
+    let ans = Bot.respond(game); if (!ans) return;
+    if (ans === 'mazo' && game.envidoPorMostrar('rival').length) ans = 'noquiero';
     let r = game.sing(ans, 'rival'); if (!r.ok) r = game.sing('quiero', 'rival');
     this.rivalSang(r);
   },
@@ -1373,7 +1415,7 @@ const Director = {
     const top = game.pending[game.pending.length - 1];
     if (top && top.by === 'rival') { Banner.show('No quiero', 'Se acabó el tiempo', { resp: true }); const r = game.sing('noquiero', 'yo'); this.handle(r.events); this.afterChange(); return; }
     if (!game.canPlay('yo')) return;
-    if (settings.timeoutRule === 'pierde la mano') { const r = game.sing('mazo', 'yo'); r.events.forEach((e) => (e.reason = 'tiempo')); this.handle(r.events); this.afterChange(); return; }
+    if (settings.timeoutRule === 'pierde la mano') { const r = game.sing('mazo', 'yo', { mostrar: true }); r.events.forEach((e) => e.type === 'handEnd' && (e.reason = 'tiempo')); this.handle(r.events); this.afterChange(); return; }
     // carta automática: la más baja
     const low = game.hands.yo.slice().sort((a, b) => trucoRank(a) - trucoRank(b))[0];
     Banner.show('Se acabó tu tiempo', 'Se juega tu carta más baja', { resp: true });
@@ -1739,12 +1781,7 @@ $('recalib').onclick = () => { if (!UI.started) return; toggleDebug(); Calib.sta
 /*@@INCLUDE:net.js@@*/
 /*@@INCLUDE:mesa4.js@@*/
 /*@@INCLUDE:phone.js@@*/
-// Cartas que justifican unos tantos (las dos del mismo palo, o la más alta)
-function envidoCards(cards) {
-  const v = (c) => (c.value >= 10 ? 0 : c.value); let best = [cards.slice().sort((a, b) => v(b) - v(a))[0]], bv = v(best[0]);
-  for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) if (cards[i].suit === cards[j].suit && 20 + v(cards[i]) + v(cards[j]) > bv) { bv = 20 + v(cards[i]) + v(cards[j]); best = [cards[i], cards[j]]; }
-  return best;
-}
+// envidoCards (las cartas que justifican unos tantos) está en engine.js
 // Panel oculto de diagnóstico de la IA (Shift + D). Muestra lo que calculó la compu, nunca tus cartas.
 const IADiag = {
   open: false, timer: 0,

@@ -112,7 +112,7 @@ const Net = {
       dealt: { yo: g.dealt.rival, rival: [] },
       current: swapPair(g.current), bazas: g.bazas.map((b) => ({ yo: b.rival, rival: b.yo, winner: sw(b.winner) })),
       truco: { ...g.truco, by: sw(g.truco.by) },
-      envido: { ...g.envido, result: r ? { winner: sw(r.winner), points: r.points, refused: r.refused, said: swapKeys(r.said) } : null },
+      envido: { ...g.envido, result: r ? { winner: sw(r.winner), points: r.points, refused: r.refused, said: swapKeys(r.said), pendiente: !!r.pendiente } : null },
       flored: swapPair(g.flored), pending: g.pending.map((p) => ({ ...p, by: sw(p.by) })),
       handOver: g.handOver ? { ...g.handOver, winner: sw(g.handOver.winner) } : null,
       declare: d ? { order: d.order.map(sw), step: d.step, said: swapKeys(d.said), pts: { yo: d.pts.rival }, points: d.points } : null,
@@ -121,7 +121,7 @@ const Net = {
   },
   swapEvent(e) {
     const o = { ...e };
-    for (const k of ['by', 'winner', 'first']) if (k in o) o[k] = sw(o[k]);
+    for (const k of ['by', 'winner', 'first', 'to']) if (k in o) o[k] = sw(o[k]);
     if (o.type === 'envido') { delete o.pts; o.said = swapKeys(e.said); }
     return o;
   },

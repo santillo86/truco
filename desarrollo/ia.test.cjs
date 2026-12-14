@@ -69,7 +69,7 @@ test('apuestas de envido: secuencias legales y puntos (querido / no querido)', (
       const keys = seq.split(','); let by = g.mano;
       for (const k of keys) { assert.ok(g.sing(k, by).ok, `${seq}: ${k}`); by = by === 'yo' ? 'rival' : 'yo'; }
       const before = { ...g.scores }; assert.ok(g.sing(ans, by).ok);
-      if (ans === 'quiero') { while (g.declare) { const w = g.actor(); g.declareTantos(w, 'tantos'); } }
+      if (ans === 'quiero') { while (g.declare) { const w = g.actor(); g.declareTantos(w, 'tantos'); } g.settleEnvido(); }   // se anota al mostrar
       const gained = g.scores.yo + g.scores.rival - before.yo - before.rival;
       assert.strictEqual(gained, ans === 'quiero' ? q : nq, `${seq} ${ans}`);
     }
