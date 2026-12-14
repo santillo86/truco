@@ -32,7 +32,9 @@ const Net = {
   // servidor de salas: el público y gratuito de PeerJS (o uno propio con ?peerhost=…&peerport=…)
   peerOpts() {
     const q = new URLSearchParams(location.search), host = q.get('peerhost');
-    const ice = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:global.stun.twilio.com:3478' }] };
+    // STUN para encontrarse y TURN público de respaldo (Open Relay) para redes que no dejan conectar directo (datos del celular, oficinas)
+    const ice = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:global.stun.twilio.com:3478' },
+      { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' }] };
     return host ? { host, port: +(q.get('peerport') || 9000), path: '/', secure: q.get('peersecure') === '1', debug: 1, config: ice } : { debug: 1, config: ice };
   },
   async getMic() {

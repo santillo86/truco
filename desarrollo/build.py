@@ -14,7 +14,7 @@ for kind in ['ilustraciones', 'sonidos', 'voz']:
 t = t.replace('/*@@ASSETS@@*/', 'window.TRUCO_ASSETS = ' + json.dumps(assets) + ';\ndocument.addEventListener("DOMContentLoaded", () => { document.getElementById("tableImg").src = window.TRUCO_ASSETS.mesa; });')
 mod = (d/'app.module.js').read_text()
 for inc in re.findall(r'/\*@@INCLUDE:([\w.]+)@@\*/', mod): mod = mod.replace(f'/*@@INCLUDE:{inc}@@*/', (d/inc).read_text())
-t = t.replace('/*@@MODULE@@*/', mod).replace('/*@@ENGINE@@*/', (d/'engine.js').read_text()).replace('/*@@CORE@@*/', (d/'core.js').read_text()).replace('/*@@CARDART@@*/', (d/'cardart.js').read_text())
+t = t.replace('/*@@MODULE@@*/', mod).replace('/*@@ENGINE@@*/', (d/'engine.js').read_text() + '\n' + (d/'engine4.js').read_text() + '\n' + (d/'ia.js').read_text()).replace('/*@@CORE@@*/', (d/'core.js').read_text()).replace('/*@@CARDART@@*/', (d/'cardart.js').read_text())
 out = d.parent/'index.html'; out.write_text(t)   # en el repositorio, el juego publicado es index.html
 # variante local para pruebas en este entorno (sin CDN)
 local = t.replace('https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js', '/node_modules/peerjs/dist/peerjs.min.js').replace('https://cdn.jsdelivr.net/npm/three@0.187.0/', '/node_modules/three/').replace('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0/', '/node_modules/@mediapipe/tasks-vision/')

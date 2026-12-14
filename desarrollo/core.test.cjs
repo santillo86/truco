@@ -4,7 +4,8 @@ const C = require('./core.js');
 
 // Carta de prueba: rectángulo de 6,1 × 9,5 cm centrado en (0, 0.28); "zona de juego" = z ≤ 0.10
 function setup(over = {}) {
-  const s = { ...C.DEFAULT_SETTINGS, ...over };
+  // las pruebas de gesto clásicas arrancan con la mano ya acomodada; la guarda de entrada se prueba aparte
+  const s = { ...C.DEFAULT_SETTINGS, entryGuardMs: 0, entrySpeed: 99, ...over };
   const m = new C.GestureMachine(s);
   const q = {
     hitTest: (p, mg, pr) => (Math.abs(p.x) <= 0.0305 + mg && Math.abs(p.z - 0.28) <= 0.0475 + mg ? 'a' : null),
@@ -244,9 +245,10 @@ test('irse al mazo y fin de partida', () => {
   assert.strictEqual(g.scores.rival, 2);
 });
 
-test('la computadora juega siempre una carta válida y responde (en los tres niveles)', () => {
-  for (let k = 0; k < 240; k++) {
-    E.Bot.level = ['fácil', 'normal', 'difícil'][k % 3];
+test('la computadora juega siempre una carta válida y responde (en los cinco niveles)', () => {
+  globalThis.IA = require('./ia.js').IA;
+  for (let k = 0; k < 60; k++) {
+    E.Bot.setup(['principiante', 'intermedio', 'avanzado', 'experto', 'maestro'][k % 5], 'al azar', null);
     let seed = k + 1; const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     const g = new E.TrucoGame({ rng });
     let guard = 0;
@@ -362,4 +364,30 @@ test('tantos: la mano dice primero, el pie gana solo si supera; empate gana la m
   g = fixedGame(['1-copas', '2-espadas', '4-oros'], ['7-oros', '6-oros', '12-copas'], 'yo');
   g.sing('envido', 'yo'); g.sing('quiero', 'rival'); g.declareTantos('yo', 'tantos');
   assert.strictEqual(g.declareTantos('rival', 'buenas').events.find((e) => e.type === 'envido').winner, 'yo');
+});
+
+test('levantar la mano desde abajo con los dedos juntos, pasando por las cartas, no agarra ni tira', () => {
+  const { m, q } = setup({ entryGuardMs: 600, entrySpeed: 0.45 });
+  // mano ausente (estaba abajo), después entra por abajo con el puño cerrado y sube atravesando la carta hasta la mesa
+  let r = run(m, q, Array.from({ length: 10 }, () => ({ present: false })));
+  const rise = line({ x: 0.004, z: 0.45 }, { x: 0.004, z: 0.02 }, 0.12, 14);
+  const after = hold({ x: 0.004, z: 0.02 }, 0.12, 10).concat(hold({ x: 0.004, z: 0.02 }, 0.8, 6));
+  r = run(m, q, rise.concat(after), r.t);
+  assert.ok(!r.evs.some((e) => e.type === 'grab' || e.type === 'throw'), JSON.stringify(r.evs.map((e) => e.type)));
+});
+
+test('al aparecer la mano hay que esperar un instante; después se agarra normal', () => {
+  const { m, q } = setup({ entryGuardMs: 600, entrySpeed: 0.45 });
+  let r = run(m, q, Array.from({ length: 5 }, () => ({ present: false })));
+  r = run(m, q, [...hold({ x: 0.005, z: 0.28 }, 0.8, 3), ...hold({ x: 0.005, z: 0.28 }, 0.15, 4)], r.t);   // pellizco a los 100 ms: no
+  assert.ok(!r.evs.some((e) => e.type === 'grab'));
+  r = run(m, q, [...hold({ x: 0.005, z: 0.28 }, 0.8, 20), ...hold({ x: 0.005, z: 0.28 }, 0.15, 4)], r.t);  // abre, espera y pellizca: sí
+  assert.ok(r.evs.some((e) => e.type === 'grab'), m.lastDecision);
+});
+
+test('última carta: levantar la mano que la sostiene (subida) no cuenta como empujón', () => {
+  const pd = new C.PushDetector({ ...C.DEFAULT_SETTINGS });
+  let t = 0, fired = null;
+  for (let i = 0; i < 25; i++) { t += 33; fired = fired || pd.update(t, { x: 0, z: 0.35 - 0.014 * i }, Math.log(0.1)); }   // sube sin pausa
+  assert.equal(fired, null);
 });

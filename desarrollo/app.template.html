@@ -3,7 +3,14 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Truco — Prototipo de interacción con las manos</title>
+<title>Truco con las manos</title>
+<meta name="description" content="Truco argentino con las manos frente a la cámara. Jugá contra la compu o con un amigo." />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="Truco con las manos · te invitaron a una partida" />
+<meta property="og:description" content="Truco argentino jugado con gestos frente a la cámara. Abrilo en una compu con cámara." />
+<meta property="og:image" content="https://santillo86.github.io/truco/preview.jpg" />
+<meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" />
+<meta name="twitter:card" content="summary_large_image" />
 <!--
   TRUCO VIRTUAL CON RECONOCIMIENTO DE MANOS · Etapa 1 (prototipo de interacción)
   Un solo archivo. Abrilo en Chrome o Edge en una computadora con webcam.
@@ -158,7 +165,8 @@
   .secondary:hover { background: rgba(60, 40, 24, .85); transform: translateY(-1px); }
   .secondary:disabled { opacity: .5; cursor: default; transform: none; }
   .secondary svg { width: 18px; height: 18px; }
-  #opts { display: flex; justify-content: center; align-items: center; gap: 14px; flex-wrap: wrap; margin: 12px auto 0; font-size: 12.5px; color: var(--ink-dim); }
+  #opts { display: flex; justify-content: center; align-items: center; gap: 8px 10px; flex-wrap: wrap; margin: 12px 0 0; width: min(1100px, 96vw); position: relative; left: 50%; transform: translateX(-50%); font-size: 12.5px; color: var(--ink-dim); }
+  #opts .seg button { padding: 5px 8px; }
   #opts .seg { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: 10px; background: rgba(20, 15, 11, .6); border: 1px solid var(--glass-line); }
   #opts .seg em { font-style: normal; padding: 0 7px 0 6px; color: var(--ink-faint); }
   #opts .seg button { border: 0; background: none; color: var(--ink-dim); padding: 5px 9px; border-radius: 7px; font-size: 12.5px; cursor: pointer; }
@@ -337,6 +345,32 @@
   #turnArc.dim { opacity: .3; }
   #hint { bottom: 168px !important; font-family: var(--sans) !important; font-size: 14.5px !important; color: var(--ink) !important; padding: 8px 16px; border-radius: 999px;
     background: rgba(20, 15, 11, .72); border: 1px solid var(--glass-line); backdrop-filter: blur(10px); text-shadow: none !important; white-space: nowrap; }
+
+  /* ---- Mesa de a 4: nombres sobre cada lugar ---- */
+  .seatTag { position: fixed; z-index: 3; transform: translate(-50%, -100%); display: none; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
+  body.mesa4 .seatTag { display: flex; }
+  body.mesa4 #rivalCard { display: none !important; }
+  body.mesa4 #cantoState { top: 18px; }
+  .seatTag .plate { display: flex; align-items: center; gap: 8px; padding: 5px 12px 5px 6px; border-radius: 999px; background: rgba(28, 22, 17, .8); border: 1px solid var(--glass-line); backdrop-filter: blur(12px); font-size: 14px; color: var(--ink); white-space: nowrap; box-shadow: 0 8px 22px rgba(0,0,0,.35); transition: border-color .3s, box-shadow .3s; }
+  .seatTag .av { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font: 600 13px var(--serif); background: #3a2c20; color: var(--gold1); }
+  .seatTag.mate .av { background: #22402b; color: #bfe8c8; }
+  .seatTag small { color: var(--ink-faint); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; margin-left: 2px; }
+  .seatTag .badge { font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; padding: 2px 7px; border-radius: 999px; border: 1px solid rgba(227,180,90,.5); color: var(--gold1); }
+  .seatTag.turn .plate { border-color: var(--gold2); box-shadow: 0 0 0 3px rgba(227,180,90,.25), 0 8px 22px rgba(0,0,0,.35); }
+  .seatTag .bubble { max-width: 270px; padding: 8px 12px; border-radius: 12px; background: #f3ead9; color: #2a1f15; font-size: 14px; line-height: 1.3; text-align: center; opacity: 0; transform: translateY(4px); transition: opacity .25s, transform .25s; box-shadow: 0 8px 20px rgba(0,0,0,.35); }
+  .seatTag .bubble.on { opacity: 1; transform: none; }
+  /* ---- Diagnóstico de la IA (Shift + D) ---- */
+  #iaDiag { position: fixed; z-index: 40; top: 64px; right: 12px; width: 400px; max-height: calc(100vh - 80px); overflow: auto; display: none; padding: 12px 14px; border-radius: 14px;
+    background: rgb(16, 13, 10); border: 1px solid rgba(227,180,90,.35); color: #e9dfcb; font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; box-shadow: 0 20px 50px rgba(0,0,0,.5); }
+  #iaDiag.open { display: block; }
+  #iaDiag header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; font-family: var(--sans, system-ui); }
+  #iaDiag header small { color: #9a8f7c; }
+  #iaDiag h4 { margin: 10px 0 4px; font: 600 11px var(--sans, system-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--gold1); }
+  #iaDiag table { width: 100%; border-collapse: collapse; } #iaDiag td { padding: 1px 4px; border-bottom: 1px solid rgba(255,255,255,.06); }
+  #iaDiag tr.pick td { color: #ffe3a0; } #iaDiag .farol { color: #ff9a88; }
+  #final .stats .perfil { margin-top: 10px; color: var(--ink-dim); font-size: 13px; }
+  /* ---- Aviso en el celular ---- */
+  #phoneRow { display: flex; gap: 8px; margin: 14px 0 8px; } #phoneRow input { flex: 1; min-width: 0; }
 </style>
 </head>
 <body>
@@ -364,7 +398,10 @@
     <div id="opts">
       <span class="seg" data-k="target"><em>Partida a</em><button data-v="15">15</button><button data-v="30">30</button></span>
       <span class="seg" data-k="flor"><em>Flor</em><button data-v="false">Sin</button><button data-v="true">Con</button></span>
-      <span class="seg" data-k="dificultad"><em>Rival</em><button data-v="fácil">Fácil</button><button data-v="normal">Normal</button><button data-v="difícil">Difícil</button></span>
+      <span class="seg" data-k="jugadores"><em>Mesa</em><button data-v="2">De a 2</button><button data-v="4">De a 4</button></span>
+      <span class="seg" data-k="dificultad"><em>Nivel</em><button data-v="principiante">Principiante</button><button data-v="intermedio">Intermedio</button><button data-v="avanzado">Avanzado</button><button data-v="experto">Experto</button><button data-v="maestro">Maestro</button></span>
+      <span class="seg" data-k="personalidad"><em>Estilo</em><button data-v="al azar">Al azar</button><button data-v="conservador">Conservador</button><button data-v="mentiroso">Mentiroso</button><button data-v="calculador">Calculador</button><button data-v="agresivo">Agresivo</button><button data-v="impredecible">Impredecible</button><button data-v="maestro">Adaptativo</button></span>
+      <span class="seg" data-k="frases"><em>Charla</em><button data-v="true">Con frases</button><button data-v="false">Sin frases</button></span>
       <span class="seg" data-k="turnSeconds"><em>Turno</em><button data-v="30">30 s</button><button data-v="60">1 min</button><button data-v="90">1:30</button></span>
     </div>
     <div id="introStatus" role="status"></div>
@@ -401,7 +438,14 @@
 </div>
 <div id="cantoState" class="hud" role="status"></div>
 <div id="cantoBanner" role="status"><div class="plate"><small id="cantoWho">Cantaste</small><b id="cantoText">Truco</b></div><button id="cantoUndo">Anular</button></div>
-<section id="final" class="overlay"><div class="box"><h2 id="finalTitle">¡Ganaste!</h2><p id="finalScore">30 a 12</p><p id="finalStats" class="stats"></p><button id="newGameBtn" class="primary">Otra partida</button></div></section>
+<aside id="iaDiag" aria-hidden="true"><header><b>Diagnóstico de la IA</b><small>Shift + D para cerrar</small></header><div id="iaDiagBody"></div></aside>
+<section id="phoneNote" class="overlay"><div class="box">
+  <h2>Truco con las manos se juega en una compu</h2>
+  <p>Necesita una pantalla grande y una cámara que vea tus dos manos. Abrí este link en una compu o una tablet apaisada.</p>
+  <div id="phoneRow"><input id="phoneLink" readonly><button id="phoneCopy" class="primary">Copiar el link</button></div>
+  <button id="phoneAnyway" class="linkish">Probar igual con el dedo, sin cámara</button>
+</div></section>
+<section id="final" class="overlay"><div class="box"><h2 id="finalTitle">¡Ganaste!</h2><p id="finalScore">30 a 12</p><p id="finalStats" class="stats"></p><button id="newGameBtn" class="primary">Revancha</button></div></section>
 <section id="lobby" class="overlay"><div class="box">
   <h2 id="lobbyTitle">Invitá a tu amigo</h2>
   <p id="lobbySub">Mandale este link. Cuando lo abra y active su cámara, empieza la partida.</p>

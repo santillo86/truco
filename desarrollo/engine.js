@@ -94,15 +94,19 @@ class TrucoGame {
     let winner;
     if (what === 'buenas') { d.said[pie] = 'buenas'; winner = mano; }
     else { d.said[pie] = d.pts[pie]; winner = d.pts[pie] > d.pts[mano] ? pie : mano; }   // empate: gana la mano
-    const result = { pts: d.pts, said: d.said, winner, points: d.points };
+    const points = this.chainValue(this.envido.chain, winner), result = { pts: d.pts, said: d.said, winner, points };
     this.envido.result = result; this.declare = null;
-    this.addPoints(winner, d.points);
+    this.addPoints(winner, points);
     return { ok: true, events: [{ type: 'tantos', by, value: what === 'buenas' ? 'buenas' : d.pts[pie] }, { type: 'envido', ...result }] };
   }
   envidoOpenFor(p) { return !this.envido.closed && this.bazas.length === 0 && this.current[p] === null && this.truco.status !== 'quiero'; }
   trucoValue() { return this.truco.status === 'quiero' ? this.truco.level + 1 : Math.max(1, this.truco.level); }
-  faltaValue() { return this.target - Math.max(this.scores.yo, this.scores.rival); }
-  chainValue(chain) { return chain.reduce((a, k) => a + (k === 'falta' ? this.faltaValue() : CANTO_INFO[k].pts), 0); }
+  // falta envido: a 30, si los dos están en malas (menos de 15), gana el partido; si no, lo que le falta al que va ganando
+  faltaValue(winner) {
+    if (this.target === 30 && winner && this.scores.yo < 15 && this.scores.rival < 15) return this.target - this.scores[winner];
+    return this.target - Math.max(this.scores.yo, this.scores.rival);
+  }
+  chainValue(chain, winner) { return chain.reduce((a, k) => a + (k === 'falta' ? this.faltaValue(winner) : CANTO_INFO[k].pts), 0); }
 
   play(p, cardId) {
     if (!this.canPlay(p)) return { ok: false, reason: this.declare ? 'Primero se dicen los tantos' : this.pending.length ? 'Primero hay que responder el canto' : 'No es tu turno' };
@@ -161,7 +165,7 @@ class TrucoGame {
             this.declare = { order: [this.mano, OTHER[this.mano]], step: 0, said: {}, pts, points };
             events.push({ type: 'declarar', first: this.mano, points });
           } else {
-            const ch = this.envido.chain, points = ch.length === 1 ? 1 : this.chainValue(ch.slice(0, -1));
+            const ch = this.envido.chain, points = ch.length === 1 ? 1 : this.chainValue(ch.slice(0, -1), top.by);
             this.envido.status = 'no quiero'; this.envido.result = { winner: top.by, points, refused: true };
             this.addPoints(top.by, points);
             events.push({ type: 'envido', winner: top.by, points, refused: true });
@@ -207,20 +211,86 @@ class TrucoGame {
         return ok('canto', [{ type: 'flor', by, points: 3 }]);
       case 'mazo': {
         // irse al mazo: el otro se lleva lo que vale el truco en ese momento (como un "no quiero" si estaba pendiente)
-        const pts = this.truco.status === 'quiero' ? this.truco.level + 1 : Math.max(1, this.truco.level);
-        return ok('aviso', [this.endHand(OTHER[by], pts, 'mazo')]);
+        const pts = this.truco.status === 'quiero' ? this.truco.level + 1 : Math.max(1, this.truco.level), events = [];
+        if (top && top.family === 'envido' && top.by !== by) {   // con un envido sin contestar, irse al mazo es no quererlo
+          const ch = this.envido.chain, ep = ch.length === 1 ? 1 : this.chainValue(ch.slice(0, -1), top.by);
+          this.envido.closed = true; this.envido.status = 'no quiero'; this.envido.result = { winner: top.by, points: ep, refused: true };
+          this.addPoints(top.by, ep); events.push({ type: 'envido', winner: top.by, points: ep, refused: true });
+        }
+        events.push(this.endHand(OTHER[by], pts, 'mazo'));
+        return ok('aviso', events);
       }
     }
     return no('');
   }
 }
 
+/* ---- Probabilidad de ganar la mano (de a 2), por simulación --------------------
+   La compu reparte al azar las cartas que no vio y juega el resto muchas veces. Si ya dijiste tus tantos,
+   solo prueba manos tuyas que den esos tantos (así "deduce" qué cartas te pueden quedar). */
+function policy2(hand, opp, bazasDone) {
+  const h = hand.slice().sort((a, b) => trucoRank(a) - trucoRank(b));
+  if (opp) { const w = h.find((c) => trucoRank(c) > trucoRank(opp)); return w || h[0]; }
+  return bazasDone === 0 ? h[Math.floor((h.length - 1) / 2)] : h[h.length - 1];
+}
+function winProb2(game, me = 'rival', n = 150, rng = Math.random) {
+  const you = OTHER[me], seen = new Set();
+  for (const c of game.hands[me]) seen.add(c.id);
+  for (const b of game.bazas) { seen.add(b.yo.id); seen.add(b.rival.id); }
+  for (const k of ['yo', 'rival']) if (game.current[k]) seen.add(game.current[k].id);
+  const pool = makeDeck().filter((c) => !seen.has(c.id));
+  const yourPlayed = game.bazas.map((b) => b[you]).concat(game.current[you] ? [game.current[you]] : []);
+  const said = game.envido.result?.said?.[you];
+  let wins = 0;
+  for (let i = 0; i < n; i++) {
+    let yours;
+    for (let t = 0; t < 30; t++) {        // con tantos dichos, se descartan las manos que no dan ese número
+      yours = shuffle(pool, rng).slice(0, game.hands[you].length);
+      if (typeof said !== 'number' || envidoPoints(yourPlayed.concat(yours)) === said) break;
+    }
+    const hands = { [me]: game.hands[me].slice(), [you]: yours }, res = game.bazas.map((b) => b.winner);
+    let cur = { ...game.current }, lead = game.turn;
+    if (cur[me] || cur[you]) lead = cur[me] ? me : you;
+    while (!handWinner(res, game.mano) && res.length < 3) {
+      const first = cur[me] ? me : cur[you] ? you : lead, second = OTHER[first];
+      if (!cur[first]) { const c = policy2(hands[first], null, res.length); hands[first] = hands[first].filter((x) => x !== c); cur[first] = c; }
+      const c2 = policy2(hands[second], cur[first], res.length); hands[second] = hands[second].filter((x) => x !== c2); cur[second] = c2;
+      const a = trucoRank(cur[me]), b = trucoRank(cur[you]), w = a > b ? me : b > a ? you : 'parda';
+      res.push(w); if (w !== 'parda') lead = w; cur = { yo: null, rival: null };
+    }
+    if ((handWinner(res, game.mano) || game.mano) === me) wins++;
+  }
+  return wins / n;
+}
+
+/* ---- Lo que la compu aprende de vos: el modelo vive en ia.js (OpponentModel) y se guarda en este navegador ---- */
+const Perfil = {
+  m: null, start: null,
+  get model() { if (!this.m) this.m = new (typeof IA !== 'undefined' ? IA : globalThis.IA).OpponentModel(typeof localStorage !== 'undefined' ? localStorage : null); return this.m; },
+  handStart(game) { this.start = { ...game.scores }; },
+  learn(game) { this.model.learn(game, 'yo', this.start); },
+  rate(k) { return this.model.rate({ truco: 'trucoMentira', envido: 'envidoMentira' }[k] || k); },
+  texto() {
+    const c = this.model.c, pct = (x, n) => Math.round((x / Math.max(1, n)) * 100);
+    if (c.trucoVisto + c.envidoVisto < 3) return '';
+    return `La compu va notando cómo jugás: en los trucos que se vieron mentiste ${pct(c.trucoMentira, c.trucoVisto)}% de las veces; en los envidos, ${pct(c.envidoMentira, c.envidoVisto)}%.`;
+  },
+};
+
 /* ---- Computadora rival: tres niveles, y a veces miente ------------------------
    fácil: juega casi al azar y canta poco · normal: razonable · difícil: cuenta lo que ya se vio y miente con criterio */
 const Bot = {
-  level: 'normal',
+  // nivel: principiante · intermedio · avanzado · experto · maestro. Del intermedio para arriba decide la IA (ia.js);
+  // el principiante usa estas reglas simples (y a veces se equivoca).
+  level: 'avanzado', personalidad: 'al azar', agent: null, model: null,
+  get lv() { return this.level === 'principiante' ? 'fácil' : this.level; },
+  setup(level, pers, model) { this.level = IA.levelOf(level); this.personalidad = pers || 'al azar'; this.model = model; this.agent = IA.agentFor(this.level, this.personalidad, model); },
+  useIA() { return typeof IA !== 'undefined' && this.level !== 'principiante' && IA.LEVELS[this.level]; },
+  ag() { if (!this.agent || this.agent.level !== this.level) this.agent = IA.agentFor(this.level, this.personalidad, this.model); return this.agent; },
   // qué tan seguido miente (canta truco o quiere sin cartas)
-  bluffRate() { return { 'fácil': 0.04, normal: 0.12, 'difícil': 0.2 }[this.level] ?? 0.12; },
+  bluffRate() { return { 'fácil': 0.04, normal: 0.12, 'difícil': 0.2 }[this.lv] ?? 0.12; },
+  // probabilidad de ganar la mano: en fácil, a ojo; en normal y difícil, simulando
+  chance(game) { return this.lv === 'fácil' ? this.strength(game) : winProb2(game, 'rival', this.lv === 'difícil' ? 260 : 130); },
   strength(game) {   // 0..1: fuerza de las cartas que le quedan + bazas ganadas
     const cards = game.hands.rival.concat(game.current.rival ? [game.current.rival] : []);
     const top = cards.length ? Math.max(...cards.map(trucoRank)) : 0;
@@ -228,7 +298,7 @@ const Bot = {
     const won = game.bazas.filter((b) => b.winner === 'rival').length, lost = game.bazas.filter((b) => b.winner === 'yo').length;
     let s = top / 14 * 0.55 + avg / 14 * 0.25 + won * 0.25 - lost * 0.25;
     // en difícil, si ya ve tu carta en la mesa, sabe si le gana o no
-    if (this.level === 'difícil' && game.current.yo) {
+    if (this.lv === 'difícil' && game.current.yo) {
       const r = trucoRank(game.current.yo), beats = cards.some((c) => trucoRank(c) > r);
       s += beats ? 0.12 : -0.18;
     }
@@ -236,9 +306,10 @@ const Bot = {
   },
   // Respuesta a un canto pendiente del jugador
   respond(game, rng = Math.random) {
+    if (this.useIA()) return IA.respond(IA.observe(game, 'rival'), this.ag());
     const top = game.pending[game.pending.length - 1];
     if (!top || top.by === 'rival') return null;
-    const easy = this.level === 'fácil', hard = this.level === 'difícil';
+    const easy = this.lv === 'fácil', hard = this.lv === 'difícil';
     if (top.family === 'envido') {
       const pts = envidoPoints(game.dealt.rival), ch = game.envido.chain;
       if (easy) return pts >= 26 || rng() < 0.3 ? 'quiero' : 'noquiero';
@@ -247,7 +318,7 @@ const Bot = {
       // envido-envido: sube con el mismo canto mientras se pueda (dos envidos como mucho, y nunca después del real)
       if (pts >= 29 && ch.filter((k) => k === 'envido').length < 2 && !ch.includes('real') && !ch.includes('falta') && rng() < 0.45) return 'envido';
       if (pts >= 27) return 'quiero';
-      if (pts >= 24) return rng() < (hard ? 0.55 : 0.45) ? 'quiero' : 'noquiero';
+      if (pts >= 24) return rng() < (hard ? 0.55 : 0.45) + (Perfil.rate('envido') - 0.25) * 0.8 ? 'quiero' : 'noquiero';
       return rng() < (hard ? 0.12 : 0.08) ? 'quiero' : 'noquiero';
     }
     // "el envido está primero": si le cantan truco en la primera, puede cantar envido antes de contestar
@@ -256,39 +327,44 @@ const Bot = {
       if (pts >= 31 && rng() < 0.5) return 'real';
       if (pts >= 27 && rng() < 0.7) return 'envido';
     }
-    const s = this.strength(game), next = ['retruco', 'vale4'][game.truco.level - 1];
+    const s = this.chance(game), next = ['retruco', 'vale4'][game.truco.level - 1];
     if (easy) return s > 0.4 || rng() < 0.3 ? 'quiero' : 'noquiero';
+    // si sabe que mentís seguido, te quiere más; si casi nunca mentís, se cuida más
+    const need = 0.5 - (Perfil.rate('truco') - 0.25) * 0.7 + (game.truco.level - 1) * 0.05;
     if (next && s > 0.82 && rng() < 0.55) return next;
-    if (next && s < 0.35 && rng() < this.bluffRate() * 0.6) return next;   // mentira: sube sin nada
-    if (s > 0.5) return 'quiero';
-    return rng() < 0.15 + this.bluffRate() * 0.5 ? 'quiero' : 'noquiero';   // a veces se arriesga
+    if (next && s < 0.35 && rng() < this.bluffRate() * 0.6) return next;
+    if (s > Math.min(0.62, Math.max(0.3, need))) return 'quiero';
+    return rng() < 0.1 + this.bluffRate() * 0.4 ? 'quiero' : 'noquiero';
   },
   // Antes de tirar, a veces canta (y a veces miente)
   maybeSing(game, rng = Math.random) {
     if (game.pending.length) return null;
-    const easy = this.level === 'fácil';
+    if (this.useIA()) return IA.onTurn(IA.observe(game, 'rival'), this.ag());
+    const easy = this.lv === 'fácil';
     if (game.envidoOpenFor('rival') && !game.envido.chain.length) {
       const pts = envidoPoints(game.dealt.rival);
       if (!easy && pts >= 31 && rng() < 0.55) return 'real';
       if (pts >= (easy ? 29 : 27) && rng() < (easy ? 0.35 : 0.6)) return 'envido';
       if (!easy && pts <= 21 && rng() < this.bluffRate() * 0.5) return 'envido';   // mentira en el envido
     }
-    const s = this.strength(game);
+    const s = this.chance(game);
     if (game.truco.level === 0 && s > 0.72 && rng() < (easy ? 0.2 : 0.4)) return 'truco';
     if (game.truco.level === 0 && s < 0.4 && rng() < this.bluffRate()) return 'truco';   // mentira en el truco
     if (game.truco.status === 'quiero' && game.truco.by === 'yo' && game.truco.level < 3 && s > 0.88 && rng() < 0.35) return ['retruco', 'vale4'][game.truco.level - 1];
     return null;
   },
   // Tantos del envido querido: la mano siempre los dice; el pie solo si gana (si no, "son buenas")
+  // tantos: nunca los inventa ni mira los ajenos; el pie dice los suyos solo si le gana a lo que dijo la mano
   declare(game) {
     const d = game.declare; if (!d) return null;
     if (d.step === 0) return 'tantos';
-    const mine = d.pts.rival, theirs = typeof d.said[d.order[0]] === 'number' ? d.said[d.order[0]] : d.pts[d.order[0]];
-    return mine > theirs ? 'tantos' : 'buenas';
+    const said = d.said[d.order[0]];
+    return typeof said === 'number' && d.pts.rival > said ? 'tantos' : 'buenas';
   },
   choosePlay(game, rng = Math.random) {
+    if (this.useIA()) return IA.play(IA.observe(game, 'rival'), this.ag());
     const hand = game.hands.rival.slice().sort((a, b) => trucoRank(a) - trucoRank(b));
-    if (this.level === 'fácil' && rng() < 0.5) return hand[Math.floor(rng() * hand.length)].id;   // a veces tira cualquiera
+    if (this.lv === 'fácil' && rng() < 0.5) return hand[Math.floor(rng() * hand.length)].id;   // a veces tira cualquiera
     const mine = game.current.yo;
     if (mine) {
       const r = trucoRank(mine);
@@ -312,7 +388,7 @@ const FRASES = {
   envido: ['Envido', 'Envido… ¿qué decís?', 'Envido, a ver'],
   real: ['Real envido', '¡Real envido!', 'Real envido, mirá vos'],
   falta: ['¡Falta envido!', '¡Falta envido, a todo o nada!'],
-  quiero: ['¡Quiero!', 'Quiero, a ver qué traés', 'Quiero, dale', '¡Quiero, vamos!'],
+  quiero: ['¡Quiero!', 'Quiero, a ver qué traés', 'Quiero, dale', '¡Quiero, vamos!', 'Quiero. A ver esas cartas', 'Quiero, vamos a ver si es cierto', 'Quiero… te tengo poca fe'],
   noquiero: ['No quiero', 'No quiero, andá nomás', 'Ni loco, no quiero', 'No quiero… esta vez'],
   mazo: ['Me voy al mazo', 'Al mazo, esta no es mía'],
   buenas: ['Son buenas', 'Son buenas, son buenas…', 'Son buenas, qué le vamos a hacer'],
@@ -321,4 +397,4 @@ const FRASES = {
 };
 const frase = (k, rng = Math.random) => { const l = FRASES[k]; return l ? l[Math.floor(rng() * l.length)] : null; };
 
-if (typeof module !== 'undefined') module.exports = { makeDeck, shuffle, trucoRank, envidoPoints, handWinner, TrucoGame, Bot, CANTO_INFO, OTHER, FRASES, frase };
+if (typeof module !== 'undefined') module.exports = { winProb2, Perfil, makeDeck, shuffle, trucoRank, envidoPoints, handWinner, TrucoGame, Bot, CANTO_INFO, OTHER, FRASES, frase };

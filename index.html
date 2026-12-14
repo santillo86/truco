@@ -3,7 +3,14 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Truco — Prototipo de interacción con las manos</title>
+<title>Truco con las manos</title>
+<meta name="description" content="Truco argentino con las manos frente a la cámara. Jugá contra la compu o con un amigo." />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="Truco con las manos · te invitaron a una partida" />
+<meta property="og:description" content="Truco argentino jugado con gestos frente a la cámara. Abrilo en una compu con cámara." />
+<meta property="og:image" content="https://santillo86.github.io/truco/preview.jpg" />
+<meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" />
+<meta name="twitter:card" content="summary_large_image" />
 <!--
   TRUCO VIRTUAL CON RECONOCIMIENTO DE MANOS · Etapa 1 (prototipo de interacción)
   Un solo archivo. Abrilo en Chrome o Edge en una computadora con webcam.
@@ -158,7 +165,8 @@
   .secondary:hover { background: rgba(60, 40, 24, .85); transform: translateY(-1px); }
   .secondary:disabled { opacity: .5; cursor: default; transform: none; }
   .secondary svg { width: 18px; height: 18px; }
-  #opts { display: flex; justify-content: center; align-items: center; gap: 14px; flex-wrap: wrap; margin: 12px auto 0; font-size: 12.5px; color: var(--ink-dim); }
+  #opts { display: flex; justify-content: center; align-items: center; gap: 8px 10px; flex-wrap: wrap; margin: 12px 0 0; width: min(1100px, 96vw); position: relative; left: 50%; transform: translateX(-50%); font-size: 12.5px; color: var(--ink-dim); }
+  #opts .seg button { padding: 5px 8px; }
   #opts .seg { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: 10px; background: rgba(20, 15, 11, .6); border: 1px solid var(--glass-line); }
   #opts .seg em { font-style: normal; padding: 0 7px 0 6px; color: var(--ink-faint); }
   #opts .seg button { border: 0; background: none; color: var(--ink-dim); padding: 5px 9px; border-radius: 7px; font-size: 12.5px; cursor: pointer; }
@@ -337,6 +345,32 @@
   #turnArc.dim { opacity: .3; }
   #hint { bottom: 168px !important; font-family: var(--sans) !important; font-size: 14.5px !important; color: var(--ink) !important; padding: 8px 16px; border-radius: 999px;
     background: rgba(20, 15, 11, .72); border: 1px solid var(--glass-line); backdrop-filter: blur(10px); text-shadow: none !important; white-space: nowrap; }
+
+  /* ---- Mesa de a 4: nombres sobre cada lugar ---- */
+  .seatTag { position: fixed; z-index: 3; transform: translate(-50%, -100%); display: none; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
+  body.mesa4 .seatTag { display: flex; }
+  body.mesa4 #rivalCard { display: none !important; }
+  body.mesa4 #cantoState { top: 18px; }
+  .seatTag .plate { display: flex; align-items: center; gap: 8px; padding: 5px 12px 5px 6px; border-radius: 999px; background: rgba(28, 22, 17, .8); border: 1px solid var(--glass-line); backdrop-filter: blur(12px); font-size: 14px; color: var(--ink); white-space: nowrap; box-shadow: 0 8px 22px rgba(0,0,0,.35); transition: border-color .3s, box-shadow .3s; }
+  .seatTag .av { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font: 600 13px var(--serif); background: #3a2c20; color: var(--gold1); }
+  .seatTag.mate .av { background: #22402b; color: #bfe8c8; }
+  .seatTag small { color: var(--ink-faint); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; margin-left: 2px; }
+  .seatTag .badge { font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; padding: 2px 7px; border-radius: 999px; border: 1px solid rgba(227,180,90,.5); color: var(--gold1); }
+  .seatTag.turn .plate { border-color: var(--gold2); box-shadow: 0 0 0 3px rgba(227,180,90,.25), 0 8px 22px rgba(0,0,0,.35); }
+  .seatTag .bubble { max-width: 270px; padding: 8px 12px; border-radius: 12px; background: #f3ead9; color: #2a1f15; font-size: 14px; line-height: 1.3; text-align: center; opacity: 0; transform: translateY(4px); transition: opacity .25s, transform .25s; box-shadow: 0 8px 20px rgba(0,0,0,.35); }
+  .seatTag .bubble.on { opacity: 1; transform: none; }
+  /* ---- Diagnóstico de la IA (Shift + D) ---- */
+  #iaDiag { position: fixed; z-index: 40; top: 64px; right: 12px; width: 400px; max-height: calc(100vh - 80px); overflow: auto; display: none; padding: 12px 14px; border-radius: 14px;
+    background: rgb(16, 13, 10); border: 1px solid rgba(227,180,90,.35); color: #e9dfcb; font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; box-shadow: 0 20px 50px rgba(0,0,0,.5); }
+  #iaDiag.open { display: block; }
+  #iaDiag header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; font-family: var(--sans, system-ui); }
+  #iaDiag header small { color: #9a8f7c; }
+  #iaDiag h4 { margin: 10px 0 4px; font: 600 11px var(--sans, system-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--gold1); }
+  #iaDiag table { width: 100%; border-collapse: collapse; } #iaDiag td { padding: 1px 4px; border-bottom: 1px solid rgba(255,255,255,.06); }
+  #iaDiag tr.pick td { color: #ffe3a0; } #iaDiag .farol { color: #ff9a88; }
+  #final .stats .perfil { margin-top: 10px; color: var(--ink-dim); font-size: 13px; }
+  /* ---- Aviso en el celular ---- */
+  #phoneRow { display: flex; gap: 8px; margin: 14px 0 8px; } #phoneRow input { flex: 1; min-width: 0; }
 </style>
 </head>
 <body>
@@ -364,7 +398,10 @@
     <div id="opts">
       <span class="seg" data-k="target"><em>Partida a</em><button data-v="15">15</button><button data-v="30">30</button></span>
       <span class="seg" data-k="flor"><em>Flor</em><button data-v="false">Sin</button><button data-v="true">Con</button></span>
-      <span class="seg" data-k="dificultad"><em>Rival</em><button data-v="fácil">Fácil</button><button data-v="normal">Normal</button><button data-v="difícil">Difícil</button></span>
+      <span class="seg" data-k="jugadores"><em>Mesa</em><button data-v="2">De a 2</button><button data-v="4">De a 4</button></span>
+      <span class="seg" data-k="dificultad"><em>Nivel</em><button data-v="principiante">Principiante</button><button data-v="intermedio">Intermedio</button><button data-v="avanzado">Avanzado</button><button data-v="experto">Experto</button><button data-v="maestro">Maestro</button></span>
+      <span class="seg" data-k="personalidad"><em>Estilo</em><button data-v="al azar">Al azar</button><button data-v="conservador">Conservador</button><button data-v="mentiroso">Mentiroso</button><button data-v="calculador">Calculador</button><button data-v="agresivo">Agresivo</button><button data-v="impredecible">Impredecible</button><button data-v="maestro">Adaptativo</button></span>
+      <span class="seg" data-k="frases"><em>Charla</em><button data-v="true">Con frases</button><button data-v="false">Sin frases</button></span>
       <span class="seg" data-k="turnSeconds"><em>Turno</em><button data-v="30">30 s</button><button data-v="60">1 min</button><button data-v="90">1:30</button></span>
     </div>
     <div id="introStatus" role="status"></div>
@@ -401,7 +438,14 @@
 </div>
 <div id="cantoState" class="hud" role="status"></div>
 <div id="cantoBanner" role="status"><div class="plate"><small id="cantoWho">Cantaste</small><b id="cantoText">Truco</b></div><button id="cantoUndo">Anular</button></div>
-<section id="final" class="overlay"><div class="box"><h2 id="finalTitle">¡Ganaste!</h2><p id="finalScore">30 a 12</p><p id="finalStats" class="stats"></p><button id="newGameBtn" class="primary">Otra partida</button></div></section>
+<aside id="iaDiag" aria-hidden="true"><header><b>Diagnóstico de la IA</b><small>Shift + D para cerrar</small></header><div id="iaDiagBody"></div></aside>
+<section id="phoneNote" class="overlay"><div class="box">
+  <h2>Truco con las manos se juega en una compu</h2>
+  <p>Necesita una pantalla grande y una cámara que vea tus dos manos. Abrí este link en una compu o una tablet apaisada.</p>
+  <div id="phoneRow"><input id="phoneLink" readonly><button id="phoneCopy" class="primary">Copiar el link</button></div>
+  <button id="phoneAnyway" class="linkish">Probar igual con el dedo, sin cámara</button>
+</div></section>
+<section id="final" class="overlay"><div class="box"><h2 id="finalTitle">¡Ganaste!</h2><p id="finalScore">30 a 12</p><p id="finalStats" class="stats"></p><button id="newGameBtn" class="primary">Revancha</button></div></section>
 <section id="lobby" class="overlay"><div class="box">
   <h2 id="lobbyTitle">Invitá a tu amigo</h2>
   <p id="lobbySub">Mandale este link. Cuando lo abra y active su cámara, empieza la partida.</p>
@@ -508,9 +552,11 @@ const DEFAULT_SETTINGS = {
   timeoutRule: 'carta automática',   // o 'pierde la mano'
   calibrated: false,
   rivalVoice: true,
-  voiceAuto: true,
+  voiceAuto: true, jugadores: 2,
+  entryGuardMs: 450, entrySpeed: 0.45, entryPinchBlock: true, fanGuardMs: 500,   // al levantar la mano: espera a que se acomode antes de poder agarrar (no se tiran cartas solas)
   target: 30,             // partida a 15 o a 30
-  dificultad: 'normal',   // rival: fácil, normal o difícil
+  dificultad: 'avanzado',   // rival: principiante, intermedio, avanzado, experto o maestro
+  personalidad: 'al azar', frases: true,
   holderLabel: null,      // 'Left'/'Right' según el detector: cuál es la mano que sostiene (se aprende en la calibración)
 };
 
@@ -728,8 +774,8 @@ function frameWindow(samples, base) {
 const STATES = { LIBRE: 'LIBRE', SELECCION: 'SELECCIÓN', AGARRE: 'AGARRE', ARRASTRE: 'ARRASTRE', LANZAMIENTO: 'LANZAMIENTO', CANCELACION: 'CANCELACIÓN' };
 
 class GestureMachine {
-  constructor(settings) { this.s = settings; this.reset(); }
-  reset() {
+  constructor(settings) { this.s = settings; this.presentSince = null; this.reset(); }
+  reset() {   // (no toca presentSince: reiniciar el estado del gesto no significa que la mano haya vuelto a entrar)
     this.state = STATES.LIBRE; this.hoverId = null; this.heldId = null;
     this.pinched = false; this.onCount = 0; this.offCount = 0;
     this.releaseOnset = null; this.latchedEmpty = false;
@@ -738,6 +784,14 @@ class GestureMachine {
     this.recentHover = null; this.recentHoverT = -1e9;
     this.hoverSince = 0; this.blockRegrab = false; this.rMin = 1; this.aheadMax = 0; this.aheadMaxT = 0;
     this.lastDecision = '—'; this.velocity = { vx: 0, vz: 0, forward: 0 };
+  }
+  // La mano recién entró en cuadro (por ejemplo, al levantarla desde abajo): al subir se mueve "hacia la mesa" y
+  // eso no puede contar como agarrar ni tirar. Vale recién cuando estuvo un momento a la vista y se frenó.
+  settled(t) {
+    if (this.presentSince === null) return false;
+    const age = t - this.presentSince, sp = Math.hypot(this.velocity.vx, this.velocity.vz);
+    if (age < (this.s.entryGuardMs ?? 450)) return false;
+    return age > 1000 || sp < (this.s.entrySpeed ?? 0.45);
   }
   effVelocity(endT, windowMs = frameWindow(this.history, 90)) {
     const v = velocityOver(this.history, endT, windowMs);
@@ -785,6 +839,10 @@ class GestureMachine {
       if ((this.state === STATES.LANZAMIENTO || this.state === STATES.CANCELACION) && t >= this.cooldownUntil) this.state = STATES.LIBRE;
       return ev;
     }
+    if (this.presentSince === null || (this.lostSince !== null && t - this.lostSince > 600)) {   // una pérdida breve no cuenta como volver a entrar
+      this.presentSince = t;
+      if (s.entryPinchBlock !== false && input.pinchRatio < s.pinchOn) this.blockRegrab = true;   // entró con los dedos juntos: hay que abrirlos antes de agarrar
+    }
     this.lostSince = null;
 
     // 1) Pellizco con histéresis + confirmación por cuadros
@@ -819,6 +877,7 @@ class GestureMachine {
         if (t >= this.cooldownUntil) { this.state = STATES.LIBRE; if (this.pinched) this.blockRegrab = true; }
         break;
       case STATES.LIBRE: {
+        if (pinchStarted && !this.settled(t)) { this.blockRegrab = true; break; }   // recién apareció la mano: no agarra
         if (pinchStarted) {
           // al cerrar los dedos el punto se corre un poco: vale la carta que tenés debajo o la que acabás de dejar
           const hit = query.hitTest(input.pos, s.hoverMargin + s.stickyMargin, this.recentHover)
@@ -832,9 +891,10 @@ class GestureMachine {
         break;
       }
       case STATES.SELECCION: {
+        if (pinchStarted && !this.settled(t)) { this.blockRegrab = true; break; }
         if (pinchStarted) { this.startGrab(t, input, ev); break; }
         // mucha gente se acerca con los dedos ya juntos: quedarse un momento sobre la carta también la agarra
-        if (this.pinched && !this.blockRegrab && t - this.hoverSince >= s.grabDwellMs) { this.startGrab(t, input, ev); break; }
+        if (this.pinched && !this.blockRegrab && this.settled(t) && t - this.hoverSince >= s.grabDwellMs) { this.startGrab(t, input, ev); break; }
         const hit = query.hitTest(input.pos, s.hoverMargin + s.stickyMargin, this.hoverId);
         if (hit === this.hoverId) this.hoverPos = { ...input.pos };   // último punto que estuvo sobre la carta
         if (hit !== this.hoverId) {
@@ -920,7 +980,7 @@ class GestureMachine {
 // Se dispara con un movimiento corto y decidido hacia la mesa: hacia arriba en la imagen y/o acercando la mano a la cámara.
 class PushDetector {
   constructor(settings) { this.s = settings; this.reset(); }
-  reset() { this.hist = []; this.cooldownUntil = 0; this.armedAt = null; }
+  reset() { this.hist = []; this.cooldownUntil = 0; this.armedAt = null; this.stillSince = null; this.armed = false; }
   // devuelve {vx, vz, forward} cuando detecta el empujón; si no, null
   update(t, pos, scaleLog) {
     const s = this.s;
@@ -929,6 +989,12 @@ class PushDetector {
     if (this.armedAt === null) this.armedAt = t;
     if (t < this.cooldownUntil || t - this.armedAt < 400 || this.hist.length < 3) return null;   // recién apareció la mano: no
     const v = velocityOver(this.hist, t, frameWindow(this.hist, 120)); if (!v) return null;
+    // solo se arma cuando la mano estuvo quieta un momento (levantar la mano desde abajo no es empujar)
+    if (!this.armed) {
+      if (Math.hypot(v.vx, v.vz) < 0.15) { if (this.stillSince === null) this.stillSince = t; if (t - this.stillSince >= 450) this.armed = true; }
+      else this.stillSince = null;
+      return null;
+    }
     const forward = -v.vz + s.depthAssist * v.vl;
     // avance en los últimos 300 ms, desde el punto más "atrás"
     const fwdOf = (p) => -p.z + s.depthAssist * p.l, now = this.hist[this.hist.length - 1];
@@ -1095,15 +1161,19 @@ class TrucoGame {
     let winner;
     if (what === 'buenas') { d.said[pie] = 'buenas'; winner = mano; }
     else { d.said[pie] = d.pts[pie]; winner = d.pts[pie] > d.pts[mano] ? pie : mano; }   // empate: gana la mano
-    const result = { pts: d.pts, said: d.said, winner, points: d.points };
+    const points = this.chainValue(this.envido.chain, winner), result = { pts: d.pts, said: d.said, winner, points };
     this.envido.result = result; this.declare = null;
-    this.addPoints(winner, d.points);
+    this.addPoints(winner, points);
     return { ok: true, events: [{ type: 'tantos', by, value: what === 'buenas' ? 'buenas' : d.pts[pie] }, { type: 'envido', ...result }] };
   }
   envidoOpenFor(p) { return !this.envido.closed && this.bazas.length === 0 && this.current[p] === null && this.truco.status !== 'quiero'; }
   trucoValue() { return this.truco.status === 'quiero' ? this.truco.level + 1 : Math.max(1, this.truco.level); }
-  faltaValue() { return this.target - Math.max(this.scores.yo, this.scores.rival); }
-  chainValue(chain) { return chain.reduce((a, k) => a + (k === 'falta' ? this.faltaValue() : CANTO_INFO[k].pts), 0); }
+  // falta envido: a 30, si los dos están en malas (menos de 15), gana el partido; si no, lo que le falta al que va ganando
+  faltaValue(winner) {
+    if (this.target === 30 && winner && this.scores.yo < 15 && this.scores.rival < 15) return this.target - this.scores[winner];
+    return this.target - Math.max(this.scores.yo, this.scores.rival);
+  }
+  chainValue(chain, winner) { return chain.reduce((a, k) => a + (k === 'falta' ? this.faltaValue(winner) : CANTO_INFO[k].pts), 0); }
 
   play(p, cardId) {
     if (!this.canPlay(p)) return { ok: false, reason: this.declare ? 'Primero se dicen los tantos' : this.pending.length ? 'Primero hay que responder el canto' : 'No es tu turno' };
@@ -1162,7 +1232,7 @@ class TrucoGame {
             this.declare = { order: [this.mano, OTHER[this.mano]], step: 0, said: {}, pts, points };
             events.push({ type: 'declarar', first: this.mano, points });
           } else {
-            const ch = this.envido.chain, points = ch.length === 1 ? 1 : this.chainValue(ch.slice(0, -1));
+            const ch = this.envido.chain, points = ch.length === 1 ? 1 : this.chainValue(ch.slice(0, -1), top.by);
             this.envido.status = 'no quiero'; this.envido.result = { winner: top.by, points, refused: true };
             this.addPoints(top.by, points);
             events.push({ type: 'envido', winner: top.by, points, refused: true });
@@ -1208,20 +1278,86 @@ class TrucoGame {
         return ok('canto', [{ type: 'flor', by, points: 3 }]);
       case 'mazo': {
         // irse al mazo: el otro se lleva lo que vale el truco en ese momento (como un "no quiero" si estaba pendiente)
-        const pts = this.truco.status === 'quiero' ? this.truco.level + 1 : Math.max(1, this.truco.level);
-        return ok('aviso', [this.endHand(OTHER[by], pts, 'mazo')]);
+        const pts = this.truco.status === 'quiero' ? this.truco.level + 1 : Math.max(1, this.truco.level), events = [];
+        if (top && top.family === 'envido' && top.by !== by) {   // con un envido sin contestar, irse al mazo es no quererlo
+          const ch = this.envido.chain, ep = ch.length === 1 ? 1 : this.chainValue(ch.slice(0, -1), top.by);
+          this.envido.closed = true; this.envido.status = 'no quiero'; this.envido.result = { winner: top.by, points: ep, refused: true };
+          this.addPoints(top.by, ep); events.push({ type: 'envido', winner: top.by, points: ep, refused: true });
+        }
+        events.push(this.endHand(OTHER[by], pts, 'mazo'));
+        return ok('aviso', events);
       }
     }
     return no('');
   }
 }
 
+/* ---- Probabilidad de ganar la mano (de a 2), por simulación --------------------
+   La compu reparte al azar las cartas que no vio y juega el resto muchas veces. Si ya dijiste tus tantos,
+   solo prueba manos tuyas que den esos tantos (así "deduce" qué cartas te pueden quedar). */
+function policy2(hand, opp, bazasDone) {
+  const h = hand.slice().sort((a, b) => trucoRank(a) - trucoRank(b));
+  if (opp) { const w = h.find((c) => trucoRank(c) > trucoRank(opp)); return w || h[0]; }
+  return bazasDone === 0 ? h[Math.floor((h.length - 1) / 2)] : h[h.length - 1];
+}
+function winProb2(game, me = 'rival', n = 150, rng = Math.random) {
+  const you = OTHER[me], seen = new Set();
+  for (const c of game.hands[me]) seen.add(c.id);
+  for (const b of game.bazas) { seen.add(b.yo.id); seen.add(b.rival.id); }
+  for (const k of ['yo', 'rival']) if (game.current[k]) seen.add(game.current[k].id);
+  const pool = makeDeck().filter((c) => !seen.has(c.id));
+  const yourPlayed = game.bazas.map((b) => b[you]).concat(game.current[you] ? [game.current[you]] : []);
+  const said = game.envido.result?.said?.[you];
+  let wins = 0;
+  for (let i = 0; i < n; i++) {
+    let yours;
+    for (let t = 0; t < 30; t++) {        // con tantos dichos, se descartan las manos que no dan ese número
+      yours = shuffle(pool, rng).slice(0, game.hands[you].length);
+      if (typeof said !== 'number' || envidoPoints(yourPlayed.concat(yours)) === said) break;
+    }
+    const hands = { [me]: game.hands[me].slice(), [you]: yours }, res = game.bazas.map((b) => b.winner);
+    let cur = { ...game.current }, lead = game.turn;
+    if (cur[me] || cur[you]) lead = cur[me] ? me : you;
+    while (!handWinner(res, game.mano) && res.length < 3) {
+      const first = cur[me] ? me : cur[you] ? you : lead, second = OTHER[first];
+      if (!cur[first]) { const c = policy2(hands[first], null, res.length); hands[first] = hands[first].filter((x) => x !== c); cur[first] = c; }
+      const c2 = policy2(hands[second], cur[first], res.length); hands[second] = hands[second].filter((x) => x !== c2); cur[second] = c2;
+      const a = trucoRank(cur[me]), b = trucoRank(cur[you]), w = a > b ? me : b > a ? you : 'parda';
+      res.push(w); if (w !== 'parda') lead = w; cur = { yo: null, rival: null };
+    }
+    if ((handWinner(res, game.mano) || game.mano) === me) wins++;
+  }
+  return wins / n;
+}
+
+/* ---- Lo que la compu aprende de vos: el modelo vive en ia.js (OpponentModel) y se guarda en este navegador ---- */
+const Perfil = {
+  m: null, start: null,
+  get model() { if (!this.m) this.m = new (typeof IA !== 'undefined' ? IA : globalThis.IA).OpponentModel(typeof localStorage !== 'undefined' ? localStorage : null); return this.m; },
+  handStart(game) { this.start = { ...game.scores }; },
+  learn(game) { this.model.learn(game, 'yo', this.start); },
+  rate(k) { return this.model.rate({ truco: 'trucoMentira', envido: 'envidoMentira' }[k] || k); },
+  texto() {
+    const c = this.model.c, pct = (x, n) => Math.round((x / Math.max(1, n)) * 100);
+    if (c.trucoVisto + c.envidoVisto < 3) return '';
+    return `La compu va notando cómo jugás: en los trucos que se vieron mentiste ${pct(c.trucoMentira, c.trucoVisto)}% de las veces; en los envidos, ${pct(c.envidoMentira, c.envidoVisto)}%.`;
+  },
+};
+
 /* ---- Computadora rival: tres niveles, y a veces miente ------------------------
    fácil: juega casi al azar y canta poco · normal: razonable · difícil: cuenta lo que ya se vio y miente con criterio */
 const Bot = {
-  level: 'normal',
+  // nivel: principiante · intermedio · avanzado · experto · maestro. Del intermedio para arriba decide la IA (ia.js);
+  // el principiante usa estas reglas simples (y a veces se equivoca).
+  level: 'avanzado', personalidad: 'al azar', agent: null, model: null,
+  get lv() { return this.level === 'principiante' ? 'fácil' : this.level; },
+  setup(level, pers, model) { this.level = IA.levelOf(level); this.personalidad = pers || 'al azar'; this.model = model; this.agent = IA.agentFor(this.level, this.personalidad, model); },
+  useIA() { return typeof IA !== 'undefined' && this.level !== 'principiante' && IA.LEVELS[this.level]; },
+  ag() { if (!this.agent || this.agent.level !== this.level) this.agent = IA.agentFor(this.level, this.personalidad, this.model); return this.agent; },
   // qué tan seguido miente (canta truco o quiere sin cartas)
-  bluffRate() { return { 'fácil': 0.04, normal: 0.12, 'difícil': 0.2 }[this.level] ?? 0.12; },
+  bluffRate() { return { 'fácil': 0.04, normal: 0.12, 'difícil': 0.2 }[this.lv] ?? 0.12; },
+  // probabilidad de ganar la mano: en fácil, a ojo; en normal y difícil, simulando
+  chance(game) { return this.lv === 'fácil' ? this.strength(game) : winProb2(game, 'rival', this.lv === 'difícil' ? 260 : 130); },
   strength(game) {   // 0..1: fuerza de las cartas que le quedan + bazas ganadas
     const cards = game.hands.rival.concat(game.current.rival ? [game.current.rival] : []);
     const top = cards.length ? Math.max(...cards.map(trucoRank)) : 0;
@@ -1229,7 +1365,7 @@ const Bot = {
     const won = game.bazas.filter((b) => b.winner === 'rival').length, lost = game.bazas.filter((b) => b.winner === 'yo').length;
     let s = top / 14 * 0.55 + avg / 14 * 0.25 + won * 0.25 - lost * 0.25;
     // en difícil, si ya ve tu carta en la mesa, sabe si le gana o no
-    if (this.level === 'difícil' && game.current.yo) {
+    if (this.lv === 'difícil' && game.current.yo) {
       const r = trucoRank(game.current.yo), beats = cards.some((c) => trucoRank(c) > r);
       s += beats ? 0.12 : -0.18;
     }
@@ -1237,9 +1373,10 @@ const Bot = {
   },
   // Respuesta a un canto pendiente del jugador
   respond(game, rng = Math.random) {
+    if (this.useIA()) return IA.respond(IA.observe(game, 'rival'), this.ag());
     const top = game.pending[game.pending.length - 1];
     if (!top || top.by === 'rival') return null;
-    const easy = this.level === 'fácil', hard = this.level === 'difícil';
+    const easy = this.lv === 'fácil', hard = this.lv === 'difícil';
     if (top.family === 'envido') {
       const pts = envidoPoints(game.dealt.rival), ch = game.envido.chain;
       if (easy) return pts >= 26 || rng() < 0.3 ? 'quiero' : 'noquiero';
@@ -1248,7 +1385,7 @@ const Bot = {
       // envido-envido: sube con el mismo canto mientras se pueda (dos envidos como mucho, y nunca después del real)
       if (pts >= 29 && ch.filter((k) => k === 'envido').length < 2 && !ch.includes('real') && !ch.includes('falta') && rng() < 0.45) return 'envido';
       if (pts >= 27) return 'quiero';
-      if (pts >= 24) return rng() < (hard ? 0.55 : 0.45) ? 'quiero' : 'noquiero';
+      if (pts >= 24) return rng() < (hard ? 0.55 : 0.45) + (Perfil.rate('envido') - 0.25) * 0.8 ? 'quiero' : 'noquiero';
       return rng() < (hard ? 0.12 : 0.08) ? 'quiero' : 'noquiero';
     }
     // "el envido está primero": si le cantan truco en la primera, puede cantar envido antes de contestar
@@ -1257,39 +1394,44 @@ const Bot = {
       if (pts >= 31 && rng() < 0.5) return 'real';
       if (pts >= 27 && rng() < 0.7) return 'envido';
     }
-    const s = this.strength(game), next = ['retruco', 'vale4'][game.truco.level - 1];
+    const s = this.chance(game), next = ['retruco', 'vale4'][game.truco.level - 1];
     if (easy) return s > 0.4 || rng() < 0.3 ? 'quiero' : 'noquiero';
+    // si sabe que mentís seguido, te quiere más; si casi nunca mentís, se cuida más
+    const need = 0.5 - (Perfil.rate('truco') - 0.25) * 0.7 + (game.truco.level - 1) * 0.05;
     if (next && s > 0.82 && rng() < 0.55) return next;
-    if (next && s < 0.35 && rng() < this.bluffRate() * 0.6) return next;   // mentira: sube sin nada
-    if (s > 0.5) return 'quiero';
-    return rng() < 0.15 + this.bluffRate() * 0.5 ? 'quiero' : 'noquiero';   // a veces se arriesga
+    if (next && s < 0.35 && rng() < this.bluffRate() * 0.6) return next;
+    if (s > Math.min(0.62, Math.max(0.3, need))) return 'quiero';
+    return rng() < 0.1 + this.bluffRate() * 0.4 ? 'quiero' : 'noquiero';
   },
   // Antes de tirar, a veces canta (y a veces miente)
   maybeSing(game, rng = Math.random) {
     if (game.pending.length) return null;
-    const easy = this.level === 'fácil';
+    if (this.useIA()) return IA.onTurn(IA.observe(game, 'rival'), this.ag());
+    const easy = this.lv === 'fácil';
     if (game.envidoOpenFor('rival') && !game.envido.chain.length) {
       const pts = envidoPoints(game.dealt.rival);
       if (!easy && pts >= 31 && rng() < 0.55) return 'real';
       if (pts >= (easy ? 29 : 27) && rng() < (easy ? 0.35 : 0.6)) return 'envido';
       if (!easy && pts <= 21 && rng() < this.bluffRate() * 0.5) return 'envido';   // mentira en el envido
     }
-    const s = this.strength(game);
+    const s = this.chance(game);
     if (game.truco.level === 0 && s > 0.72 && rng() < (easy ? 0.2 : 0.4)) return 'truco';
     if (game.truco.level === 0 && s < 0.4 && rng() < this.bluffRate()) return 'truco';   // mentira en el truco
     if (game.truco.status === 'quiero' && game.truco.by === 'yo' && game.truco.level < 3 && s > 0.88 && rng() < 0.35) return ['retruco', 'vale4'][game.truco.level - 1];
     return null;
   },
   // Tantos del envido querido: la mano siempre los dice; el pie solo si gana (si no, "son buenas")
+  // tantos: nunca los inventa ni mira los ajenos; el pie dice los suyos solo si le gana a lo que dijo la mano
   declare(game) {
     const d = game.declare; if (!d) return null;
     if (d.step === 0) return 'tantos';
-    const mine = d.pts.rival, theirs = typeof d.said[d.order[0]] === 'number' ? d.said[d.order[0]] : d.pts[d.order[0]];
-    return mine > theirs ? 'tantos' : 'buenas';
+    const said = d.said[d.order[0]];
+    return typeof said === 'number' && d.pts.rival > said ? 'tantos' : 'buenas';
   },
   choosePlay(game, rng = Math.random) {
+    if (this.useIA()) return IA.play(IA.observe(game, 'rival'), this.ag());
     const hand = game.hands.rival.slice().sort((a, b) => trucoRank(a) - trucoRank(b));
-    if (this.level === 'fácil' && rng() < 0.5) return hand[Math.floor(rng() * hand.length)].id;   // a veces tira cualquiera
+    if (this.lv === 'fácil' && rng() < 0.5) return hand[Math.floor(rng() * hand.length)].id;   // a veces tira cualquiera
     const mine = game.current.yo;
     if (mine) {
       const r = trucoRank(mine);
@@ -1313,7 +1455,7 @@ const FRASES = {
   envido: ['Envido', 'Envido… ¿qué decís?', 'Envido, a ver'],
   real: ['Real envido', '¡Real envido!', 'Real envido, mirá vos'],
   falta: ['¡Falta envido!', '¡Falta envido, a todo o nada!'],
-  quiero: ['¡Quiero!', 'Quiero, a ver qué traés', 'Quiero, dale', '¡Quiero, vamos!'],
+  quiero: ['¡Quiero!', 'Quiero, a ver qué traés', 'Quiero, dale', '¡Quiero, vamos!', 'Quiero. A ver esas cartas', 'Quiero, vamos a ver si es cierto', 'Quiero… te tengo poca fe'],
   noquiero: ['No quiero', 'No quiero, andá nomás', 'Ni loco, no quiero', 'No quiero… esta vez'],
   mazo: ['Me voy al mazo', 'Al mazo, esta no es mía'],
   buenas: ['Son buenas', 'Son buenas, son buenas…', 'Son buenas, qué le vamos a hacer'],
@@ -1322,7 +1464,790 @@ const FRASES = {
 };
 const frase = (k, rng = Math.random) => { const l = FRASES[k]; return l ? l[Math.floor(rng() * l.length)] : null; };
 
-if (typeof module !== 'undefined') module.exports = { makeDeck, shuffle, trucoRank, envidoPoints, handWinner, TrucoGame, Bot, CANTO_INFO, OTHER, FRASES, frase };
+if (typeof module !== 'undefined') module.exports = { winProb2, Perfil, makeDeck, shuffle, trucoRank, envidoPoints, handWinner, TrucoGame, Bot, CANTO_INFO, OTHER, FRASES, frase };
+
+/* ==========================================================================
+   TRUCO DE A 4 (dos parejas) + COMPUTADORAS
+   Lugares en el orden de juego (siempre hacia la derecha): yo → der → frente → izq.
+   Equipos: 'yo' = vos y tu compañero (frente) · 'rival' = der e izq.
+   Usa las mismas reglas y nombres que el motor de a 2 para que la interfaz sirva igual.
+   ========================================================================== */
+const SEATS4 = ['yo', 'der', 'frente', 'izq'];
+const TEAM4 = { yo: 'yo', frente: 'yo', der: 'rival', izq: 'rival' };
+const nextSeat = (s, k = 1) => SEATS4[(SEATS4.indexOf(s) + k) % 4];
+const partnerOf = (s) => nextSeat(s, 2);
+
+class TrucoGame4 {
+  constructor({ target = 30, rng = Math.random } = {}) { this.four = true; this.flor = false; this.target = target; this.rng = rng; this.newGame(); }
+  newGame() { this.scores = { yo: 0, rival: 0 }; this.over = null; this.handNo = 0; this.dealer = SEATS4[Math.floor(this.rng() * 4)]; this.newHand(true); }
+  newHand(first = false) {
+    if (!first) this.dealer = nextSeat(this.dealer);              // da el de la derecha del que dio
+    this.handNo++;
+    this.manoSeat = nextSeat(this.dealer);                         // es mano el de la derecha del que da
+    const deck = shuffle(makeDeck(), this.rng);
+    this.hands = {}; this.current = {};
+    for (const s of SEATS4) { this.hands[s] = []; this.current[s] = null; }
+    for (let r = 0; r < 3; r++) for (let k = 0; k < 4; k++) this.hands[nextSeat(this.manoSeat, k)].push(deck[r * 4 + k]);   // de a una, empezando por el mano
+    this.dealt = {}; for (const s of SEATS4) this.dealt[s] = this.hands[s].slice();
+    this.bazas = []; this.order = []; this.leader = this.manoSeat; this.turn = this.manoSeat;
+    this.truco = { level: 0, status: null, by: null };
+    this.envido = { chain: [], status: null, closed: false, result: null };
+    this.flored = { yo: false, rival: false };
+    this.pending = []; this.handOver = null; this.log = []; this.declare = null;
+  }
+  get mano() { return this.manoSeat; }
+  get bazaIndex() { return this.bazas.length; }
+  canPlay(s) { return !this.over && !this.handOver && !this.declare && this.pending.length === 0 && this.turn === s; }
+  // quién contesta un canto: por tu pareja contestás vos; por la otra, el primero de ellos después del que cantó
+  responder(top) { const t = top.by === 'yo' ? 'rival' : 'yo'; return t === 'yo' ? 'yo' : nextSeat(top.seat); }
+  actor() {
+    if (this.over || this.handOver) return null;
+    if (this.declare) return this.declare.order[this.declare.step];
+    const top = this.pending[this.pending.length - 1];
+    return top ? this.responder(top) : this.turn;
+  }
+  envidoOpenFor(s) { return !this.envido.closed && this.bazas.length === 0 && this.current[s] === null && this.truco.status !== 'quiero'; }
+  trucoValue() { return this.truco.status === 'quiero' ? this.truco.level + 1 : Math.max(1, this.truco.level); }
+  // falta envido: a 30, si los dos están en malas (menos de 15), gana el partido; si no, lo que le falta al que va ganando
+  faltaValue(winner) {
+    if (this.target === 30 && winner && this.scores.yo < 15 && this.scores.rival < 15) return this.target - this.scores[winner];
+    return this.target - Math.max(this.scores.yo, this.scores.rival);
+  }
+  chainValue(chain, winner) { return chain.reduce((a, k) => a + (k === 'falta' ? this.faltaValue(winner) : CANTO_INFO[k].pts), 0); }
+
+  play(s, cardId) {
+    if (!this.canPlay(s)) return { ok: false, reason: this.declare ? 'Primero se dicen los tantos' : this.pending.length ? 'Primero hay que responder el canto' : 'No es tu turno' };
+    const idx = this.hands[s].findIndex((c) => c.id === cardId);
+    if (idx < 0) return { ok: false, reason: 'Esa carta no está en la mano' };
+    const [card] = this.hands[s].splice(idx, 1);
+    this.current[s] = card; this.order.push(s);
+    const events = [{ type: 'played', by: s, card, col: this.bazas.length }];
+    if (this.order.length < 4) { this.turn = nextSeat(s); return { ok: true, events }; }
+    // se completa la baza: gana la carta más alta; si la más alta está en las dos parejas, es parda
+    const max = Math.max(...SEATS4.map((k) => trucoRank(this.current[k])));
+    const tops = this.order.filter((k) => trucoRank(this.current[k]) === max), teams = new Set(tops.map((k) => TEAM4[k]));
+    const winner = teams.size > 1 ? 'parda' : TEAM4[tops[0]], winnerSeat = winner === 'parda' ? null : tops[0];
+    this.bazas.push({ cards: { ...this.current }, order: this.order.slice(), winner, winnerSeat });
+    for (const k of SEATS4) this.current[k] = null;
+    this.leader = winnerSeat || this.order[0]; this.order = []; this.turn = this.leader;   // parda: vuelve a salir el mismo
+    if (this.bazas.length === 1) this.envido.closed = true;
+    events.push({ type: 'baza', winner, seat: winnerSeat, index: this.bazas.length - 1 });
+    const hw = handWinner(this.bazas.map((b) => b.winner), TEAM4[this.manoSeat]);
+    if (hw) events.push(this.endHand(hw, this.trucoValue(), 'bazas'));
+    return { ok: true, events };
+  }
+  endHand(winner, points, reason) { this.pending = []; this.addPoints(winner, points); this.handOver = { winner, points, reason }; return { type: 'handEnd', winner, points, reason }; }
+  addPoints(t, n) { this.scores[t] = Math.min(this.target, this.scores[t] + n); if (this.scores[t] >= this.target && !this.over) this.over = t; }
+
+  // Tantos de a 4: hablan en orden desde el mano. Cada uno dice sus tantos solo si le gana a lo mejor del otro equipo;
+  // si su pareja ya va ganando, pasa; si no le gana, "son buenas". Empate: gana el que habló antes (más cerca del mano).
+  autoDeclare(s) {
+    const d = this.declare; if (!d) return null;
+    if (d.step === 0) return 'tantos';
+    const team = TEAM4[s], opp = team === 'yo' ? 'rival' : 'yo';
+    if (d.lead === team) return 'paso';
+    return d.pts[s] > d.best[opp] ? 'tantos' : 'buenas';
+  }
+  declareTantos(s, what) {
+    const d = this.declare;
+    if (!d) return { ok: false, reason: 'No hay tantos para decir' };
+    if (d.order[d.step] !== s) return { ok: false, reason: 'Todavía no te toca decir los tantos' };
+    const team = TEAM4[s], opp = team === 'yo' ? 'rival' : 'yo';
+    if (what === 'tantos' && d.step > 0 && d.pts[s] <= d.best[opp]) what = 'buenas';
+    const events = [];
+    if (what === 'tantos') { d.said[s] = d.pts[s]; d.best[team] = Math.max(d.best[team], d.pts[s]); if (d.pts[s] > d.best[opp]) d.lead = team; }
+    else d.said[s] = what === 'buenas' ? 'buenas' : null;
+    events.push({ type: 'tantos', by: s, value: what === 'tantos' ? d.pts[s] : what === 'buenas' ? 'buenas' : 'paso', first: d.step === 0 });
+    d.step++;
+    if (d.step < 4) return { ok: true, events };
+    const winner = d.lead, points = this.chainValue(this.envido.chain, winner), result = { said: d.said, winner, points, best: d.best };
+    this.envido.result = result; this.declare = null; this.addPoints(winner, points);
+    events.push({ type: 'envido', ...result });
+    return { ok: true, events };
+  }
+
+  sing(key, s) {
+    const c = CANTO_INFO[key];
+    if (!c) return { ok: false, reason: 'desconocido' };
+    if (this.over || this.handOver) return { ok: false, reason: 'La mano ya terminó' };
+    if (this.declare) return { ok: false, reason: 'Primero se dicen los tantos' };
+    const by = TEAM4[s], top = this.pending[this.pending.length - 1];
+    const ok = (kind, events = []) => { this.log.push({ key, by: s }); return { ok: true, key, by, seat: s, label: c.label, kind, events }; };
+    const no = (reason) => ({ ok: false, key, by, seat: s, reason });
+    switch (c.family) {
+      case 'resp': {
+        if (!top) return no(`“${c.label}” sin nada cantado: no se toma`);
+        if (top.by === by) return no('No podés responder un canto de tu pareja');
+        this.pending.pop();
+        const events = [];
+        if (top.family === 'envido') {
+          this.envido.closed = true;
+          if (key === 'quiero') {
+            const pts = {}; for (const k of SEATS4) pts[k] = envidoPoints(this.dealt[k]);
+            this.envido.status = 'quiero';
+            this.declare = { order: SEATS4.map((_, k) => nextSeat(this.manoSeat, k)), step: 0, said: {}, pts, best: { yo: -1, rival: -1 }, lead: null, points: this.chainValue(this.envido.chain) };
+            events.push({ type: 'declarar', first: this.manoSeat, points: this.declare.points });
+          } else {
+            const ch = this.envido.chain, points = ch.length === 1 ? 1 : this.chainValue(ch.slice(0, -1), top.by);
+            this.envido.status = 'no quiero'; this.envido.result = { winner: top.by, points, refused: true };
+            this.addPoints(top.by, points); events.push({ type: 'envido', winner: top.by, points, refused: true });
+          }
+        } else if (top.family === 'truco') {
+          if (key === 'quiero') this.truco.status = 'quiero';
+          else { this.truco.status = 'no quiero'; events.push(this.endHand(top.by, Math.max(1, this.truco.level), 'no quiero')); }
+        }
+        return ok('respuesta', events);
+      }
+      case 'envido': {
+        const raising = top && top.family === 'envido';
+        if (raising && top.by === by) return no('Esperá la respuesta');
+        if (!raising) {
+          if (!this.envidoOpenFor(s)) return no(this.envido.closed ? 'El envido ya se jugó' : 'El envido ya no corresponde');
+          if (top && top.family === 'truco' && top.by === by) return no('Esperá la respuesta');
+        }
+        const ch = this.envido.chain;
+        if (ch.includes('falta')) return no('Después de la falta solo queda responder');
+        if (key === 'envido' && (ch.filter((k) => k === 'envido').length >= 2 || ch.includes('real'))) return no('Ese envido ya no corresponde');
+        if (key === 'real' && ch.includes('real')) return no('El real envido ya está cantado');
+        if (raising) this.pending.pop();
+        ch.push(key); this.envido.status = null;
+        this.pending.push({ family: 'envido', by, seat: s });
+        return ok('canto');
+      }
+      case 'truco': {
+        if (top && top.family === 'envido') return no('Primero hay que responder el envido');
+        if (c.level !== this.truco.level + 1) return no(`${c.label} no corresponde ahora`);
+        if (this.truco.by === by) return no(`${c.label}: le toca subir a la otra pareja`);
+        const raisingNow = top && top.family === 'truco' && top.by !== by;
+        if (c.level > 1 && this.truco.status !== 'quiero' && !raisingNow) return no(`Para ${c.label.toLowerCase()} primero tiene que haber un quiero`);
+        if (raisingNow) this.pending.pop();
+        this.truco = { level: c.level, status: null, by };
+        this.pending.push({ family: 'truco', by, seat: s });
+        return ok('canto');
+      }
+      case 'flor': return no('De a 4 se juega sin flor');
+      case 'mazo': {
+        const pts = this.truco.status === 'quiero' ? this.truco.level + 1 : Math.max(1, this.truco.level), events = [], other = by === 'yo' ? 'rival' : 'yo';
+        if (top && top.family === 'envido' && top.by !== by) {
+          const ch = this.envido.chain, ep = ch.length === 1 ? 1 : this.chainValue(ch.slice(0, -1), top.by);
+          this.envido.closed = true; this.envido.status = 'no quiero'; this.envido.result = { winner: top.by, points: ep, refused: true };
+          this.addPoints(top.by, ep); events.push({ type: 'envido', winner: top.by, points: ep, refused: true });
+        }
+        events.push(this.endHand(other, pts, 'mazo'));
+        return ok('aviso', events);
+      }
+    }
+    return no('');
+  }
+}
+
+/* ---- Simulación: ¿qué tan probable es ganar la mano? ------------------------------
+   Se reparten muchas veces al azar las cartas que no se conocen y se juega el resto de la mano con una
+   estrategia simple. Las computadoras conocen sus cartas, las que ya están en la mesa y, por las señas,
+   las cartas bravas de su compañero (como en el truco de verdad). */
+function policy4(hand, cur, order, s, bazasDone) {
+  const h = hand.slice().sort((a, b) => trucoRank(a) - trucoRank(b));
+  if (!order.length) return bazasDone === 0 ? h[Math.floor((h.length - 1) / 2)] : h[h.length - 1];
+  let best = null; for (const k of order) if (!best || trucoRank(cur[k]) > trucoRank(cur[best])) best = k;
+  const br = trucoRank(cur[best]), left = 3 - order.length;   // cuántos juegan después
+  if (TEAM4[best] === TEAM4[s]) {
+    if (left === 0 || br >= 11) return h[0];
+    const up = h.find((c) => trucoRank(c) > br && trucoRank(c) >= 9); return up && left > 0 ? up : h[0];
+  }
+  const winners = h.filter((c) => trucoRank(c) > br);
+  if (!winners.length) return h[0];
+  return left > 0 ? winners[winners.length - 1] : winners[0];   // si todavía juega uno de ellos, con la más fuerte
+}
+function simulate4(st, manoTeam) {
+  const res = st.bazas.slice();
+  let leader = st.leader, cur = { ...st.cur }, order = st.order.slice();
+  while (true) {
+    const hw = handWinner(res, manoTeam); if (hw) return hw;
+    if (res.length >= 3) return manoTeam;
+    let s = order.length ? nextSeat(order[order.length - 1]) : leader;
+    while (order.length < 4) {
+      const c = policy4(st.hands[s], cur, order, s, res.length);
+      st.hands[s] = st.hands[s].filter((x) => x !== c); cur[s] = c; order.push(s); s = nextSeat(s);
+    }
+    const max = Math.max(...order.map((k) => trucoRank(cur[k])));
+    const tops = order.filter((k) => trucoRank(cur[k]) === max), teams = new Set(tops.map((k) => TEAM4[k]));
+    const w = teams.size > 1 ? 'parda' : TEAM4[tops[0]];
+    res.push(w); leader = w === 'parda' ? order[0] : tops[0]; cur = {}; order = [];
+  }
+}
+function winProb4(game, s, n = 120, rng = Math.random) {
+  const team = TEAM4[s], mate = partnerOf(s);
+  const known = new Map(); const fixed = { [s]: game.hands[s].slice() };
+  const mateKnown = game.hands[mate].filter((c) => trucoRank(c) >= 10);   // señas: el compañero le marca sus cartas bravas (del 3 para arriba)
+  fixed[mate] = mateKnown.slice();
+  for (const k of SEATS4) for (const c of fixed[k] || []) known.set(c.id, 1);
+  for (const b of game.bazas) for (const k of SEATS4) known.set(b.cards[k].id, 1);
+  for (const k of SEATS4) if (game.current[k]) known.set(game.current[k].id, 1);
+  const pool = makeDeck().filter((c) => !known.has(c.id));
+  let wins = 0;
+  for (let i = 0; i < n; i++) {
+    const p = shuffle(pool, rng); let j = 0; const hands = {};
+    for (const k of SEATS4) { hands[k] = (fixed[k] || []).slice(); while (hands[k].length < game.hands[k].length) hands[k].push(p[j++]); }
+    const w = simulate4({ hands, cur: { ...game.current }, order: game.order.slice(), bazas: game.bazas.map((b) => b.winner), leader: game.leader }, TEAM4[game.manoSeat]);
+    if (w === team) wins++;
+  }
+  return wins / n;
+}
+
+// Señas del truco: lo que tu compañero te marca con la cara (solo lo ves vos)
+const SENAS = {
+  '1-espadas': ['levanta las cejas', 'el ancho de espadas'], '1-bastos': ['te guiña un ojo', 'el ancho de bastos'],
+  '7-espadas': ['tuerce la boca a la derecha', 'el siete de espadas'], '7-oros': ['tuerce la boca a la izquierda', 'el siete de oros'],
+};
+function senasDe(cards) {
+  const out = [];
+  for (const c of cards.slice().sort((a, b) => trucoRank(b) - trucoRank(a))) {
+    if (SENAS[c.id]) out.push({ gesto: SENAS[c.id][0], carta: SENAS[c.id][1] });
+    else if (c.value === 3) out.push({ gesto: 'se muerde el labio', carta: `un tres (${c.suit})` });
+  }
+  return out;
+}
+
+const Bot4 = {
+  level: 'normal',
+  sims() { return { 'fácil': 30, normal: 110, 'difícil': 220 }[this.level] ?? 110; },
+  bluff() { return { 'fácil': 0.03, normal: 0.1, 'difícil': 0.16 }[this.level] ?? 0.1; },
+  teamEnvido(game, s) { return Math.max(envidoPoints(game.dealt[s]), envidoPoints(game.dealt[partnerOf(s)])); },   // seña de envido del compañero
+  p(game, s) { return winProb4(game, s, this.sims()); },
+  maybeSing(game, s, rng = Math.random) {
+    if (game.pending.length) return null;
+    const easy = this.level === 'fácil';
+    if (game.envidoOpenFor(s) && !game.envido.chain.length) {
+      const pts = this.teamEnvido(game, s);
+      if (!easy && pts >= 32 && rng() < 0.5) return 'real';
+      if (pts >= (easy ? 30 : 28) && rng() < 0.6) return 'envido';
+      if (!easy && pts <= 22 && rng() < this.bluff() * 0.4) return 'envido';
+    }
+    const team = TEAM4[s];
+    if (game.truco.level === 0) {
+      const P = this.p(game, s);
+      if (P > 0.7 && rng() < (easy ? 0.25 : 0.55)) return 'truco';
+      if (P < 0.35 && rng() < this.bluff()) return 'truco';
+    } else if (game.truco.status === 'quiero' && game.truco.by !== team && game.truco.level < 3) {
+      const P = this.p(game, s); if (P > 0.86 && rng() < 0.4) return ['retruco', 'vale4'][game.truco.level - 1];
+    }
+    return null;
+  },
+  respond(game, s, rng = Math.random) {
+    const top = game.pending[game.pending.length - 1]; if (!top) return null;
+    const easy = this.level === 'fácil', ch = game.envido.chain;
+    if (top.family === 'envido') {
+      const pts = this.teamEnvido(game, s);
+      if (easy) return pts >= 27 || rng() < 0.25 ? 'quiero' : 'noquiero';
+      if (pts >= 33 && !ch.includes('falta') && rng() < 0.45) return 'falta';
+      if (pts >= 31 && !ch.includes('real') && !ch.includes('falta') && rng() < 0.55) return 'real';
+      if (pts >= 28) return 'quiero';
+      if (pts >= 26) return rng() < 0.5 ? 'quiero' : 'noquiero';
+      return rng() < 0.08 ? 'quiero' : 'noquiero';
+    }
+    if (!easy && game.envidoOpenFor(s) && !ch.length) {   // el envido está primero
+      const pts = this.teamEnvido(game, s); if (pts >= 29 && rng() < 0.65) return 'envido';
+    }
+    const P = this.p(game, s), next = ['retruco', 'vale4'][game.truco.level - 1];
+    if (next && P > 0.84 && rng() < 0.55) return next;
+    if (next && P < 0.3 && rng() < this.bluff() * 0.5) return next;
+    const need = 0.42 + (game.truco.level - 1) * 0.06;
+    if (P > need) return 'quiero';
+    return rng() < this.bluff() ? 'quiero' : 'noquiero';
+  },
+  choosePlay(game, s, rng = Math.random) {
+    const hand = game.hands[s];
+    if (this.level === 'fácil' && rng() < 0.4) return hand[Math.floor(rng() * hand.length)].id;
+    return policy4(hand, game.current, game.order, s, game.bazas.length).id;
+  },
+  // Consejo de tu compañero cuando te cantan (él conoce tus cartas bravas por tus señas y las suyas)
+  advice(game, rng = Math.random) {
+    const top = game.pending[game.pending.length - 1]; if (!top || top.by === 'yo') return null;
+    if (top.family === 'envido') {
+      const mine = envidoPoints(game.dealt.frente);
+      return mine >= 30 ? `Tengo ${mine}: ¡quereles!` : mine >= 27 ? `Tengo ${mine}… si tenés algo, quiero` : 'Yo no tengo nada de envido';
+    }
+    const P = winProb4(game, 'frente', 140, rng), next = ['retruco', 'vale4'][game.truco.level - 1];
+    if (next && P > 0.84) return `¡Cantales ${CANTO_INFO[next].label.toLowerCase()}!`;
+    if (P > 0.55) return '¡Quereles, que la ganamos!';
+    if (P > 0.4) return 'Está pareja… vos decidí';
+    return 'Mmm… yo no querría';
+  },
+};
+
+if (typeof module !== 'undefined') module.exports = { SEATS4, TEAM4, nextSeat, partnerOf, TrucoGame4, Bot4, winProb4, policy4, senasDe };
+
+/* ==========================================================================
+   IA DEL TRUCO MANO A MANO
+   Módulos: Tablas · observe (lo único que la compu puede saber) · ProbabilityEngine (manos posibles del
+   rival con pesos bayesianos) · Solver (cómo jugar las cartas, por muestreo) · MatchEvaluator (chances de
+   ganar el partido) · OpponentModel · Personalidades · Niveles · DecisionEngine · Diagnóstico.
+   Regla de oro: la compu NUNCA mira tus cartas ocultas ni el mazo. Todo sale de observe().
+   ========================================================================== */
+if (typeof module !== 'undefined' && typeof makeDeck === 'undefined') Object.assign(globalThis, require('./engine.js'));   // en pruebas (node)
+const IA = (() => {
+  const DECK = makeDeck();
+  const sig = (x) => 1 / (1 + Math.exp(-x));
+  const comb = (arr, k, start = 0, pre = [], out = []) => {
+    if (pre.length === k) { out.push(pre); return out; }
+    for (let i = start; i <= arr.length - (k - pre.length); i++) comb(arr, k, i + 1, pre.concat([arr[i]]), out);
+    return out;
+  };
+
+  /* ---- Tablas generadas por código (se verifican en las pruebas) ---------------- */
+  const ALL = comb(DECK, 3);                                         // 9.880 manos posibles
+  const raw = (cs) => { const r = cs.map(trucoRank).sort((a, b) => b - a); return r[0] + (r[1] || 0) * 0.55 + (r[2] || 0) * 0.25; };
+  const PCT = new Map();                                             // fuerza de una mano: percentil entre las 9.880
+  {
+    const rs = ALL.map(raw).sort((a, b) => a - b);
+    for (let i = 0; i < rs.length;) { let j = i; while (j < rs.length && rs[j] === rs[i]) j++; PCT.set(rs[i], (i + (j - i) / 2) / rs.length); i = j; }
+  }
+  const pct = (cs) => PCT.get(raw(cs)) ?? 0.5;
+  function tables() {
+    const env = {}, n = ALL.length; let brava = 0, b3 = 0, b32 = 0;
+    const B = new Set(['1-espadas', '1-bastos', '7-espadas', '7-oros']);
+    for (const h of ALL) {
+      const e = envidoPoints(h); env[e] = (env[e] || 0) + 1;
+      const hb = h.some((c) => B.has(c.id)), h3 = h.some((c) => c.value === 3), h2 = h.some((c) => c.value === 2);
+      if (hb) brava++; if (hb || h3) b3++; if (hb || h3 || h2) b32++;
+    }
+    return { combinaciones: n, envido: env, brava: brava / n, bravaO3: b3 / n, bravaO3o2: b32 / n };
+  }
+
+  /* ---- MatchEvaluator: probabilidad de ganar el partido según lo que le falta a cada uno ----
+     Se calcula una sola vez con programación dinámica: en cada mano, uno de los dos suma 1 a 5 puntos. */
+  const MAXN = 31, V = [];
+  {
+    const P = [[1, 0.42], [2, 0.3], [3, 0.16], [4, 0.08], [5, 0.04]];
+    for (let a = 0; a <= MAXN; a++) { V[a] = new Float64Array(MAXN + 1); }
+    for (let a = 0; a <= MAXN; a++) for (let b = 0; b <= MAXN; b++) {
+      if (a === 0) { V[a][b] = 1; continue; } if (b === 0) { V[a][b] = 0; continue; }
+      let v = 0; for (const [k, p] of P) v += p * (0.5 * V[Math.max(0, a - k)][b] + 0.5 * V[a][Math.max(0, b - k)]);
+      V[a][b] = v;
+    }
+  }
+  function equity(view, myGain, opGain, pointsOnly = false) {
+    if (pointsOnly) return 0.5 + (myGain - opGain) / 60;           // nivel intermedio: solo cuenta puntos
+    const a = Math.max(0, view.target - view.scores[view.me] - myGain), b = Math.max(0, view.target - view.scores[view.op] - opGain);
+    if (a === 0) return 1; if (b === 0) return 0;
+    return V[Math.min(a, MAXN)][Math.min(b, MAXN)];
+  }
+
+  /* ---- observe: lo que la compu sabe (información pública + sus cartas) ---------- */
+  function observe(game, me) {
+    const op = OTHER[me], mine = [], theirs = [];
+    for (const b of game.bazas) { mine.push(b[me]); theirs.push(b[op]); }
+    if (game.current[me]) mine.push(game.current[me]);
+    if (game.current[op]) theirs.push(game.current[op]);
+    const d = game.declare;
+    return {
+      me, op, hand: game.hands[me].slice(), dealt: game.dealt[me].slice(), myPlayed: mine, opPlayed: theirs,
+      current: { [me]: game.current[me], [op]: game.current[op] }, bazas: game.bazas.map((b) => b.winner),
+      opLeft: game.hands[op].length, mano: game.mano, turn: game.turn, scores: { ...game.scores }, target: game.target,
+      truco: { ...game.truco }, envido: { chain: game.envido.chain.slice(), status: game.envido.status, closed: game.envido.closed, said: game.envido.result?.said || null },
+      envidoOpen: game.envidoOpenFor(me), pending: game.pending.map((p) => ({ ...p })), log: game.log.map((l) => ({ ...l })),
+      declare: d ? { order: d.order.slice(), step: d.step, said: { ...d.said }, myPts: d.pts[me], points: d.points } : null,
+      flor: game.flor,
+    };
+  }
+
+  /* ---- ProbabilityEngine: manos posibles del rival con sus pesos ----------------
+     Se parte de todas las combinaciones compatibles (7.770 al empezar) y cada acción del rival cambia los pesos:
+     lo comprobado (cartas jugadas, tantos dichos) descarta manos; lo psicológico (cantos, quieros) solo las pondera. */
+  const IDX = new Map(DECK.map((c, i) => [c.id, i])), ALLI = ALL.map((h) => h.map((c) => IDX.get(c.id)));
+  let ENV_ALL = null, PCT_ALL = null;
+  function opponentHands(view, agent) {
+    if (!ENV_ALL) { ENV_ALL = ALL.map(envidoPoints); PCT_ALL = ALL.map(pct); }
+    const mine = new Uint8Array(40), theirs = new Uint8Array(40);
+    for (const c of view.dealt) mine[IDX.get(c.id)] = 1;
+    for (const c of view.opPlayed) theirs[IDX.get(c.id)] = 1;
+    const np = view.opPlayed.length;
+    const M = agent.model, L = agent.L, soft = L.bayes === 'soft';
+    const said = view.envido.said?.[view.op] ?? view.declare?.said?.[view.op];
+    const mySaid = view.envido.said?.[view.me] ?? view.declare?.said?.[view.me];
+    const bE = M ? M.rate('envidoMentira') : 0.2, bT = M ? M.rate('trucoMentira') : 0.25;
+    const accE = M ? M.rate('quiereEnvido') : 0.55, accT = M ? M.rate('quiereTruco') : 0.6;
+    // contexto de cada canto del rival (a qué estaba contestando)
+    const acts = []; let lastMine = null;
+    for (const l of view.log) {
+      const fam = CANTO_INFO[l.key]?.family;
+      if (l.by === view.me) { if (fam === 'envido' || fam === 'truco') lastMine = { fam, key: l.key }; continue; }
+      acts.push({ key: l.key, fam, answering: fam === 'resp' ? lastMine : null, raise: !!lastMine && lastMine.fam === fam });
+      if (fam === 'resp') lastMine = null;
+    }
+    const out = []; let total = 0;
+    for (let hi = 0; hi < ALLI.length; hi++) {
+      const ix = ALLI[hi];
+      if (mine[ix[0]] || mine[ix[1]] || mine[ix[2]]) continue;
+      if (np && (theirs[ix[0]] + theirs[ix[1]] + theirs[ix[2]]) !== np) continue;   // tiene que incluir lo que ya jugó
+      const h = ALL[hi], env = ENV_ALL[hi], extra = np ? h.filter((c) => !theirs[IDX.get(c.id)]) : h;
+      if (typeof said === 'number' && env !== said) continue;                       // dijo sus tantos: comprobado
+      if (said === 'buenas' && typeof mySaid === 'number' && env > mySaid) continue; // "son buenas": no me supera
+      let w = 1;
+      if (soft) {
+        const s = PCT_ALL[hi];
+        for (const a of acts) {
+          if (a.fam === 'envido') w *= bE + (1 - bE) * sig((env - (a.key === 'falta' ? 30 : a.key === 'real' ? 28.5 : a.raise ? 28.5 : 26.5)) / 2.2);
+          else if (a.fam === 'truco') w *= bT + (1 - bT) * sig((s - (0.55 + 0.1 * (CANTO_INFO[a.key].level - 1))) / 0.12);
+          else if (a.fam === 'resp' && a.answering) {
+            const yes = a.key === 'quiero';
+            if (a.answering.fam === 'envido') { const q = sig((env - (25.5 - (accE - 0.55) * 6)) / 2.2); w *= yes ? 0.15 + 0.85 * q : 1 - 0.8 * q; }
+            else { const q = sig((s - (0.45 - (accT - 0.6) * 0.5)) / 0.12); w *= yes ? 0.2 + 0.8 * q : 1 - 0.8 * q; }
+          }
+        }
+        // no cantó envido pudiendo (ya tiró su primera carta sin cantar): menos probable que tenga mucho
+        if (L.deep && view.envido.chain.length === 0 && view.opPlayed.length >= 1 && view.bazas.length <= 1) w *= 1 - 0.45 * sig((env - 28) / 1.8);
+      }
+      out.push({ h, rest: extra, env, w }); total += w;
+    }
+    return { hands: out, total };
+  }
+  // muestreo sistemático según los pesos
+  function sample(post, n, rng) {
+    const { hands, total } = post; if (!hands.length) return [];
+    const res = [], step = total / n; let u = rng() * step, acc = 0, i = 0;
+    for (let k = 0; k < n; k++) { const target = u + k * step; while (i < hands.length - 1 && acc + hands[i].w < target) { acc += hands[i].w; i++; } res.push(hands[i]); }
+    return res;
+  }
+
+  /* ---- Solver: con cada muestra se juega el resto de la mano de la mejor manera para los dos ---- */
+  function solve(st) {
+    const hw = handWinner(st.res, st.mano); if (hw) return hw === st.me ? 1 : 0;
+    if (st.res.length >= 3) return st.mano === st.me ? 1 : 0;
+    const mover = st.cur.me && !st.cur.op ? 'op' : st.cur.op && !st.cur.me ? 'me' : st.leader === st.me ? 'me' : 'op';
+    const hand = st.H[mover]; let best = mover === 'me' ? -1 : 2;
+    for (let i = 0; i < hand.length; i++) {
+      const c = hand[i], H = { ...st.H, [mover]: hand.filter((_, j) => j !== i) }, cur = { ...st.cur, [mover]: c };
+      let v;
+      if (cur.me && cur.op) {
+        const a = trucoRank(cur.me), b = trucoRank(cur.op), w = a > b ? st.me : b > a ? st.op : 'parda';
+        v = solve({ ...st, H, cur: { me: null, op: null }, res: st.res.concat([w]), leader: w === 'parda' ? st.leader : w });
+      } else v = solve({ ...st, H, cur });
+      if (mover === 'me' ? v > best : v < best) best = v;
+      if ((mover === 'me' && best === 1) || (mover === 'op' && best === 0)) break;
+    }
+    return best;
+  }
+  function baseState(view, oppRest) {
+    const curMe = view.current[view.me], curOp = view.current[view.op];
+    return { me: view.me, op: view.op, mano: view.mano, res: view.bazas.slice(), cur: { me: curMe, op: curOp }, leader: curOp && !curMe ? view.op : curMe && !curOp ? view.me : view.turn,
+      H: { me: view.hand.slice(), op: oppRest.slice() } };
+  }
+  // probabilidad de ganar la mano (con la mejor jugada) y valor de cada carta propia
+  function evaluateCards(view, samples) {
+    const vals = {}; for (const c of view.hand) vals[c.id] = 0;
+    let rep = 0; const per = [];
+    for (const s of samples) {
+      const st = baseState(view, s.rest);
+      const v0 = solve(st); rep += v0; per.push({ h: s.h, env: s.env, v: v0 });
+      if (view.turn === view.me || (view.current[view.op] && !view.current[view.me]))
+        for (const c of view.hand) {
+          const H = { ...st.H, me: st.H.me.filter((x) => x !== c) }, cur = { ...st.cur, me: c };
+          let v;
+          if (cur.op) { const a = trucoRank(c), b = trucoRank(cur.op), w = a > b ? st.me : b > a ? st.op : 'parda'; v = solve({ ...st, H, cur: { me: null, op: null }, res: st.res.concat([w]), leader: w === 'parda' ? st.leader : w }); }
+          else v = solve({ ...st, H, cur });
+          vals[c.id] += v;
+        }
+    }
+    const n = Math.max(1, samples.length);
+    for (const k in vals) vals[k] /= n;
+    return { rep: rep / n, vals, per };
+  }
+  function envidoWin(view, post) {
+    const mine = envidoPoints(view.dealt), iAmMano = view.mano === view.me; let w = 0;
+    for (const x of post.hands) if (mine > x.env || (mine === x.env && iAmMano)) w += x.w;
+    return post.total ? w / post.total : 0.5;
+  }
+
+  /* ---- Personalidades y niveles -------------------------------------------------- */
+  const PERS = {
+    // todos los valores en "puntos": agr = gusto por la acción, bluff = gusto por mentir, risk = cuánto arriesga al querer,
+    // counter = cuánto le quiere a un mentiroso, patience = esperar con buenas cartas, temp = cuánto mezcla decisiones parecidas
+    conservador: { nombre: 'Conservador', agr: 0.02, bluff: 0.05, risk: -0.18, adapt: 0.4, counter: 0.2, patience: 0.75, temp: 0.06 },
+    mentiroso: { nombre: 'Mentiroso', agr: 0.12, bluff: 0.45, risk: 0.04, adapt: 0.45, counter: 0.55, patience: 0.3, temp: 0.12 },
+    calculador: { nombre: 'Calculador', agr: 0.05, bluff: 0.1, risk: 0, adapt: 0.7, counter: 0.4, patience: 0.5, temp: 0.03 },
+    agresivo: { nombre: 'Agresivo', agr: 0.3, bluff: 0.25, risk: 0.2, adapt: 0.3, counter: 0.75, patience: 0.15, temp: 0.1 },
+    impredecible: { nombre: 'Impredecible', agr: 0.1, bluff: 0.25, risk: 0.05, adapt: 0.3, counter: 0.5, patience: 0.5, temp: 0.35 },
+    maestro: { nombre: 'Maestro adaptativo', agr: 0.05, bluff: 0.12, risk: 0, adapt: 1, counter: 0.6, patience: 0.5, temp: 0.04 },
+  };
+  const LEVELS = {
+    // principiante: no condiciona (cree que el otro quiere con cualquier cosa), juega las cartas a ojo y se equivoca seguido
+    principiante: { nombre: 'Principiante', samples: 12, bayes: 'hard', model: false, pointsOnly: true, mistakes: 0.2, naive: true },
+    intermedio: { nombre: 'Intermedio', samples: 50, bayes: 'hard', model: false, pointsOnly: true, mistakes: 0.05 },
+    avanzado: { nombre: 'Avanzado', samples: 120, bayes: 'soft', model: true, pointsOnly: false, mistakes: 0.015 },
+    experto: { nombre: 'Experto', samples: 220, bayes: 'soft', model: true, pointsOnly: false, mistakes: 0, deep: true },
+    maestro: { nombre: 'Maestro', samples: 300, bayes: 'soft', model: true, pointsOnly: false, mistakes: 0, deep: true, master: true },
+  };
+  const LEVEL_OF = { 'fácil': 'principiante', normal: 'avanzado', 'difícil': 'experto' };
+  const levelOf = (x) => LEVELS[x] ? x : LEVEL_OF[x] || 'avanzado';
+  function agentFor(level, persKey, model, rng = Math.random) {
+    const lv = levelOf(level), pk = PERS[persKey] ? persKey : Object.keys(PERS)[Math.floor(rng() * 6)];
+    return { level: lv, L: { ...LEVELS[lv] }, persKey: pk, P: { ...PERS[pk] }, model: LEVELS[lv].model ? model : null, rng };
+  }
+  // El maestro no suma "bonos" por lo que aprendió (eso ya entra en las probabilidades de rechazo y en los pesos
+  // de tus manos posibles): lo que ajusta es cuánto mezcla. Con un rival que se repite, juega más fino; con uno
+  // impredecible, mezcla más para no ser explotado. Nunca concluye nada con pocas manos.
+  function adapt(agent) {
+    const M = agent.model; if (!M || !agent.L.master) return agent.P;
+    const n = M.n('manos'), k = Math.min(1, n / 40), P = { ...agent.P };
+    const acc = M.rate('quiereTruco'), predictable = Math.abs(acc - 0.5) * 2;   // 0 = mitad y mitad, 1 = siempre lo mismo
+    P.temp = Math.max(0.02, P.temp * (1 - 0.5 * k * predictable) + 0.02 * k * (1 - predictable));
+    return P;
+  }
+
+  /* ---- Probabilidad de que el rival abandone ------------------------------------
+     Cada mano posible del rival tiene una chance de no querer según sus tantos o su fuerza. La curva se calibra
+     para que, en promedio sobre todas las manos, coincida con lo que el rival suele rechazar (OpponentModel). */
+  const ENVS = ALL.map(envidoPoints), PCTS = ALL.map(pct), CAL = new Map();
+  function center(kind, rate, scale) {
+    const key = kind + Math.round(rate * 100); if (CAL.has(key)) return CAL.get(key);
+    const xs = kind === 'e' ? ENVS : PCTS; let lo = kind === 'e' ? -20 : -2, hi = kind === 'e' ? 60 : 3;
+    for (let it = 0; it < 40; it++) {
+      const c = (lo + hi) / 2; let f = 0; for (let i = 0; i < xs.length; i += 4) f += 1 - sig((xs[i] - c) / scale); f /= Math.ceil(xs.length / 4);
+      if (f > 1 - rate) hi = c; else lo = c;
+    }
+    const c = (lo + hi) / 2; CAL.set(key, c); return c;
+  }
+  // chance de que una mano concreta NO quiera
+  function foldE(agent, env, chain) {
+    const acc = agent.model ? agent.model.rate('quiereEnvido') : 0.55, steps = chain.length - 1 + (chain.includes('real') ? 1 : 0) + (chain.includes('falta') ? 2 : 0);
+    return 1 - sig((env - center('e', acc, 2) - steps * 1.4) / 2);
+  }
+  function foldT(agent, strength, level) {
+    const acc = agent.model ? agent.model.rate('quiereTruco') : 0.6;
+    return 1 - sig((strength - center('t', acc, 0.09) - (level - 1) * 0.06) / 0.09);
+  }
+  // probabilidad de rechazo y de ganar si acepta (lo que importa: el que quiere suele tener algo)
+  function envidoBet(view, post, agent, chain) {
+    const mine = envidoPoints(view.dealt), mano = view.mano === view.me; let f = 0, accW = 0, win = 0;
+    for (const x of post.hands) { const fo = foldE(agent, x.env, chain); f += x.w * fo; accW += x.w * (1 - fo); if (mine > x.env || (mine === x.env && mano)) win += x.w * (1 - fo); }
+    if (agent.L.naive) return { f: post.total ? f / post.total : 0.4, p: envidoWin(view, post) };
+    return { f: post.total ? f / post.total : 0.4, p: accW ? win / accW : 0.5 };
+  }
+  function trucoBet(cx, agent, level) {
+    let f = 0, accW = 0, win = 0; const per = cx.ev.per || [];
+    for (const x of per) { const fo = foldT(agent, pct(x.h), level); f += fo; accW += 1 - fo; win += (1 - fo) * x.v; }
+    return { f: per.length ? f / per.length : 0.4, p: agent.L.naive || !accW ? cx.ev.rep : win / accW };
+  }
+
+  /* ---- Valores de las apuestas ---------------------------------------------------- */
+  function faltaFor(view, winner) {   // a 30: si los dos están en malas, la falta gana el partido
+    const w = winner === 'me' ? view.me : view.op, s = view.scores;
+    if (view.target === 30 && s[view.me] < 15 && s[view.op] < 15) return view.target - s[w];
+    return view.target - Math.max(s[view.me], s[view.op]);
+  }
+  const chainAcc = (view, ch, winner) => ch.reduce((a, k) => a + (k === 'falta' ? faltaFor(view, winner) : CANTO_INFO[k].pts), 0);
+  const chainDecl = (view, ch, winner) => (ch.length === 1 ? 1 : chainAcc(view, ch.slice(0, -1), winner));
+  function envidoRaises(ch) {
+    const out = [];
+    if (ch.includes('falta')) return out;
+    if (ch.filter((k) => k === 'envido').length < 2 && !ch.includes('real')) out.push('envido');
+    if (!ch.includes('real')) out.push('real');
+    out.push('falta');
+    return out;
+  }
+
+  /* ---- DecisionEngine ------------------------------------------------------------
+     Cada opción se valora en chances de ganar el partido (o en puntos, en intermedio) y se pasa a "puntos
+     equivalentes" para que la personalidad sume o reste en la misma escala. Entre opciones parecidas se mezcla. */
+  function choose(agent, opts, unit) {
+    const rng = agent.rng, L = agent.L;
+    if (L.mistakes && rng() < L.mistakes) { const o = opts[Math.floor(rng() * opts.length)]; return { ...o, motivo: 'se equivoca (nivel principiante)', error: true }; }
+    const t = Math.max(0.01, agent.P.temp), sc = opts.map((o) => o.score / unit), m = Math.max(...sc);
+    const ws = sc.map((x) => Math.exp((x - m) / t)), sum = ws.reduce((x, y) => x + y, 0);
+    let r = rng() * sum; for (let i = 0; i < opts.length; i++) { r -= ws[i]; if (r <= 0) return opts[i]; }
+    return opts[opts.length - 1];
+  }
+  function context(view, agent) {
+    const post = opponentHands(view, agent), n = agent.L.samples;
+    const smp = n ? sample(post, n, agent.rng) : [];
+    const ev = n ? evaluateCards(view, smp) : { rep: 0.5, vals: {}, per: [] };
+    const po = agent.L.pointsOnly, eq = (mg, og) => equity(view, mg, og, po);
+    const unit = Math.max(1e-4, (eq(1, 0) - eq(0, 1)) / 2);   // cuánto vale un punto en este tanteador
+    return { post, ev, pEnv: envidoWin(view, post), P: adapt(agent), eq, unit };
+  }
+  const worth = (v) => (v.truco.status === 'quiero' ? v.truco.level + 1 : Math.max(1, v.truco.level));
+  function record(agent, kind, cx, opts, pick, extra = {}) {
+    const d = {
+      tipo: kind, nivel: LEVELS[agent.level].nombre, personalidad: PERS[agent.persKey].nombre,
+      pReparto: cx?.ev.rep, pEnvido: cx?.pEnv, combinaciones: cx ? cx.post.hands.length : null,
+      opciones: opts.map((o) => ({ accion: o.a, valor: +(o.score / (extra.unit || cx?.unit || 1)).toFixed(3), ...(o.pFold != null ? { pRechazo: +o.pFold.toFixed(3) } : {}), ...(o.pWin != null ? { pGanaSiQuiere: +o.pWin.toFixed(3) } : {}) })),
+      elegida: pick.a, motivo: pick.motivo || '', farol: !!pick.farol, riesgo: extra.riesgo ?? null, ...extra,
+    };
+    IA.last = d; IA.history.push(d); if (IA.history.length > 60) IA.history.shift();
+    return d;
+  }
+
+  // Responder a un canto del rival
+  function respond(view, agent) {
+    const top = view.pending[view.pending.length - 1]; if (!top || top.by === view.me) return null;
+    const cx = context(view, agent), P = cx.P, eq = cx.eq, u = cx.unit, opts = [], M = agent.model;
+    if (top.family === 'envido') {
+      const ch = view.envido.chain, pE = cx.pEnv;
+      opts.push({ a: 'noquiero', score: eq(0, chainDecl(view, ch, 'op')), motivo: 'no me conviene el envido' });
+      opts.push({ a: 'quiero', score: pE * eq(chainAcc(view, ch, 'me'), 0) + (1 - pE) * eq(0, chainAcc(view, ch, 'op')) + P.risk * u, pWin: pE, motivo: `gano el envido ${Math.round(pE * 100)}% de las veces` });
+      for (const k of envidoRaises(ch)) {
+        const c2 = ch.concat([k]), { f, p } = envidoBet(view, cx.post, agent, c2);
+        const s = f * eq(chainDecl(view, c2, 'me'), 0) + (1 - f) * (p * eq(chainAcc(view, c2, 'me'), 0) + (1 - p) * eq(0, chainAcc(view, c2, 'op')));
+        const farol = pE < 0.4;
+        opts.push({ a: k, score: s + P.agr * u + (farol ? P.bluff * u : 0), pFold: f, pWin: p, farol, motivo: farol ? 'farol de envido: subo para que no quiera' : 'subo: tengo buen envido' });
+      }
+      const pick = choose(agent, opts, u); record(agent, 'responder envido', cx, opts, pick, { riesgo: +(1 - pE).toFixed(3) });
+      return pick.a;
+    }
+    // truco: ¿primero el envido? (el envido está primero)
+    if (view.envidoOpen && !view.envido.chain.length && view.truco.level === 1) {
+      const pE = cx.pEnv, b = envidoBet(view, cx.post, agent, ['envido']);
+      const sEnv = b.f * eq(1, 0) + (1 - b.f) * (b.p * eq(2, 0) + (1 - b.p) * eq(0, 2));
+      if (sEnv - eq(0, 0) > 0.25 * u && agent.rng() < 0.9) { const pick = { a: pE > 0.85 && view.scores[view.me] + 3 < view.target ? 'real' : 'envido', score: sEnv, motivo: 'el envido está primero' }; record(agent, 'responder truco', cx, [pick], pick); return pick.a; }
+    }
+    const p = cx.ev.rep, L = view.truco.level, acc = L + 1, rej = L;   // aceptado vale L+1; rechazado, L
+    const oppBluff = M ? M.rate('trucoMentira') : 0.25;
+    opts.push({ a: 'noquiero', score: eq(0, rej), motivo: 'no me da para querer' });
+    opts.push({ a: 'quiero', score: p * eq(acc, 0) + (1 - p) * eq(0, acc) + (P.risk + P.counter * (oppBluff - 0.25)) * u, pWin: p, motivo: `gano la mano ${Math.round(p * 100)}% de las veces` });
+    if (L < 3) {
+      const nx = ['retruco', 'vale4'][L - 1], { f, p: pa } = trucoBet(cx, agent, L + 1);
+      const s = f * eq(acc, 0) + (1 - f) * (pa * eq(acc + 1, 0) + (1 - pa) * eq(0, acc + 1));
+      const farol = p < 0.4;
+      opts.push({ a: nx, score: s + P.agr * u + (farol ? P.bluff * u : 0), pFold: f, pWin: pa, farol, motivo: farol ? `farol: ${CANTO_INFO[nx].label.toLowerCase()} para intimidar` : `tengo con qué: ${CANTO_INFO[nx].label.toLowerCase()}` });
+    }
+    if (p < 0.04 && L >= 2) opts.push({ a: 'mazo', score: eq(0, rej) - 0.01 * u, motivo: 'no hay nada que hacer' });
+    const pick = choose(agent, opts, u); record(agent, 'responder truco', cx, opts, pick, { riesgo: +(1 - p).toFixed(3) });
+    return pick.a;
+  }
+
+  // En mi turno: ¿canto algo antes de tirar?
+  function onTurn(view, agent) {
+    if (view.pending.length) return null;
+    const cx = context(view, agent), P = cx.P, eq = cx.eq, u = cx.unit, rng = agent.rng;
+    const base = eq(0, 0);
+    // envido (solo en la primera, antes de tirar)
+    if (view.envidoOpen && !view.envido.chain.length) {
+      const pE = cx.pEnv, opts = [{ a: null, score: base, motivo: 'me callo el envido' }];
+      for (const k of ['envido', 'real', 'falta']) {
+        const ch = [k], { f, p } = envidoBet(view, cx.post, agent, ch);
+        const s = f * eq(1, 0) + (1 - f) * (p * eq(chainAcc(view, ch, 'me'), 0) + (1 - p) * eq(0, chainAcc(view, ch, 'op')));
+        const farol = pE < 0.35;
+        opts.push({ a: k, score: s + P.agr * u + (farol ? P.bluff * u : 0), pFold: f, pWin: p, farol, motivo: farol ? 'farol de envido' : `envido bueno (${envidoPoints(view.dealt)})` });
+      }
+      const pick = choose(agent, opts, u);
+      if (pick.a) { record(agent, 'cantar envido', cx, opts, pick, { riesgo: +(1 - pE).toFixed(3) }); return pick.a; }
+    }
+    // truco o subida, si me toca
+    const t = view.truco;
+    if (t.level < 3 && t.by !== view.me && (t.level === 0 || t.status === 'quiero')) {
+      const key = ['truco', 'retruco', 'vale4'][t.level], v0 = worth(view), p = cx.ev.rep, { f, p: pa } = trucoBet(cx, agent, t.level + 1);
+      const silent = p * eq(v0, 0) + (1 - p) * eq(0, v0);
+      const call = f * eq(v0, 0) + (1 - f) * (pa * eq(v0 + 1, 0) + (1 - pa) * eq(0, v0 + 1));
+      const farol = p < 0.4;
+      const opts = [{ a: null, score: silent, motivo: 'por ahora me callo' },
+        { a: key, score: call + P.agr * u + (farol ? P.bluff * u : 0), pFold: f, pWin: pa, farol, motivo: farol ? `farol de ${CANTO_INFO[key].label.toLowerCase()}` : `gano ${Math.round(p * 100)}%: canto` }];
+      // falsa debilidad: con una mano muy buena a veces no canta, para que cante el otro y subirle
+      if (p > 0.8 && t.level === 0 && rng() < P.patience * 0.5) { opts[0].score += 0.6 * u; opts[0].motivo = 'falsa debilidad: espero que me cante'; }
+      const pick = choose(agent, opts, u);
+      record(agent, 'cantar truco', cx, opts, pick, { riesgo: +(1 - p).toFixed(3) });
+      if (pick.a) return pick.a;
+    }
+    return null;
+  }
+
+  // Qué carta tirar
+  function play(view, agent) {
+    if (agent.L.naive) {   // a ojo: si puede ganar, con la más baja que alcanza; si sale, con la del medio; a veces con la más alta
+      const h = view.hand.slice().sort((a, b) => trucoRank(a) - trucoRank(b)), opp = view.current[view.op];
+      const c = opp ? h.find((x) => trucoRank(x) > trucoRank(opp)) || h[0] : agent.rng() < 0.4 ? h[h.length - 1] : h[Math.floor((h.length - 1) / 2)];
+      record(agent, 'jugar carta', null, [{ a: c.id, score: 0 }], { a: c.id, motivo: 'juega a ojo' }); return c.id;
+    }
+    const cx = context(view, agent), vals = cx.ev.vals;
+    // a igual chance, la más baja (ganar barato / guardar la fuerte); entre cartas parecidas, mezcla
+    const opts = view.hand.map((c) => ({ a: c.id, score: (vals[c.id] ?? 0) - trucoRank(c) * 0.0015, motivo: '' }));
+    const pick = choose({ ...agent, P: { ...cx.P, temp: 0.02 + cx.P.temp * 0.05 } }, opts, 1);
+    const best = view.hand.slice().sort((a, b) => trucoRank(b) - trucoRank(a))[0], c = view.hand.find((x) => x.id === pick.a);
+    pick.motivo = pick.motivo || (view.current[view.op] ? (trucoRank(c) > trucoRank(view.current[view.op]) ? 'gano con la menor que alcanza' : 'no conviene pelearla: la sacrifico')
+      : c === best ? 'salgo fuerte' : 'guardo la fuerte');
+    record(agent, 'jugar carta', cx, opts, pick, { riesgo: +(1 - cx.ev.rep).toFixed(3), unit: 1 });
+    return pick.a;
+  }
+
+  // Tantos: nunca se inventan. El pie dice los suyos solo si gana; si no, "son buenas".
+  function declare(view) {
+    const d = view.declare; if (!d) return null;
+    if (d.step === 0) return 'tantos';
+    const said = d.said[d.order[0]];
+    return typeof said === 'number' && d.myPts > said ? 'tantos' : 'buenas';
+  }
+
+  /* ---- OpponentModel: lo que aprende de cómo jugás --------------------------------
+     Cuenta y estima con priors suaves (no saca conclusiones con pocas manos). */
+  class OpponentModel {
+    constructor(store = null) {
+      this.store = store; this.c = null; this.load();
+    }
+    blank() { return { v: 2, manos: 0, comoMano: 0, comoPie: 0, cantaEnvido: 0, cantaReal: 0, cantaFalta: 0, cantaTruco: 0, cantaRetruco: 0, cantaVale4: 0,
+      envidoRespuestas: 0, quiereEnvido: 0, trucoRespuestas: 0, quiereTruco: 0, presionRespuestas: 0, quierePresion: 0, mazo: 0,
+      trucoVisto: 0, trucoMentira: 0, envidoVisto: 0, envidoMentira: 0, primeraFuerte: 0, primeras: 0,
+      ganando: { manos: 0, cantos: 0 }, perdiendo: { manos: 0, cantos: 0 }, mano: { cantos: 0 }, pie: { cantos: 0 } }; }
+    load() {
+      let c = null;
+      if (this.store) { try { c = JSON.parse(this.store.getItem('truco-perfil-v2')); } catch {} }
+      this.c = c && c.v === 2 ? { ...this.blank(), ...c } : this.blank();
+    }
+    save() { if (this.store) { try { this.store.setItem('truco-perfil-v2', JSON.stringify(this.c)); } catch {} } }
+    n(k) { return this.c[k] || 0; }
+    // estimaciones suavizadas (prior de un jugador promedio)
+    rate(k) {
+      const c = this.c, R = {
+        quiereTruco: [c.quiereTruco, c.trucoRespuestas, 0.6], quiereEnvido: [c.quiereEnvido, c.envidoRespuestas, 0.55],
+        trucoMentira: [c.trucoMentira, c.trucoVisto, 0.25], envidoMentira: [c.envidoMentira, c.envidoVisto, 0.2],
+        cantaTruco: [c.cantaTruco, c.manos, 0.3], cantaEnvido: [c.cantaEnvido, c.manos, 0.3], mazo: [c.mazo, c.manos, 0.05],
+        primeraFuerte: [c.primeraFuerte, c.primeras, 0.4], quierePresion: [c.quierePresion, c.presionRespuestas, 0.45],
+      }[k];
+      if (!R) return 0.5;
+      const [x, n, prior] = R, k0 = 8;   // 8 manos "imaginarias" de prior
+      return (x + prior * k0) / (n + k0);
+    }
+    // se llama al terminar cada mano; who = el jugador observado ('yo' para vos)
+    learn(game, who = 'yo', start = null) {
+      const c = this.c, op = OTHER[who]; c.manos++;
+      game.mano === who ? c.comoMano++ : c.comoPie++;
+      const diff = start ? start[who] - start[op] : 0, mood = diff > 3 ? c.ganando : diff < -3 ? c.perdiendo : null;
+      if (mood) mood.manos++;
+      let last = null;
+      for (const l of game.log) {
+        const fam = CANTO_INFO[l.key]?.family;
+        if (l.by !== who) { if (fam === 'envido' || fam === 'truco') last = l.key; continue; }
+        if (l.key === 'envido') c.cantaEnvido++; if (l.key === 'real') c.cantaReal++; if (l.key === 'falta') c.cantaFalta++;
+        if (l.key === 'truco') c.cantaTruco++; if (l.key === 'retruco') c.cantaRetruco++; if (l.key === 'vale4') c.cantaVale4++;
+        if (l.key === 'mazo') c.mazo++;
+        if (fam === 'envido' || fam === 'truco') { if (mood) mood.cantos++; (game.mano === who ? c.mano : c.pie).cantos++; }
+        if (fam === 'resp' && last) {
+          const isE = CANTO_INFO[last].family === 'envido', yes = l.key === 'quiero';
+          if (isE) { c.envidoRespuestas++; if (yes) c.quiereEnvido++; }
+          else { c.trucoRespuestas++; if (yes) c.quiereTruco++; if (last !== 'truco') { c.presionRespuestas++; if (yes) c.quierePresion++; } }
+          last = null;
+        }
+        if ((fam === 'envido' || fam === 'truco') && last && CANTO_INFO[last].family === fam) { c.trucoRespuestas += fam === 'truco' ? 1 : 0; c.quiereTruco += fam === 'truco' ? 1 : 0; last = null; }
+      }
+      // faroles comprobados: solo con cartas que se vieron
+      const shown = game.bazas.map((b) => b[who]);
+      if (game.log.some((l) => l.by === who && CANTO_INFO[l.key]?.family === 'truco') && shown.length === 3) { c.trucoVisto++; if (Math.max(...shown.map(trucoRank)) < 9) c.trucoMentira++; }
+      const said = game.envido.result?.said?.[who];
+      if (game.log.some((l) => l.by === who && CANTO_INFO[l.key]?.family === 'envido') && typeof said === 'number') { c.envidoVisto++; if (said < 25) c.envidoMentira++; }
+      if (game.bazas[0]) { c.primeras++; if (trucoRank(game.bazas[0][who]) >= 9) c.primeraFuerte++; }
+      this.save();
+    }
+    resumen() {
+      const c = this.c, p = (x) => `${Math.round(x * 100)}%`;
+      return { manos: c.manos, cantaEnvido: p(this.rate('cantaEnvido')), cantaTruco: p(this.rate('cantaTruco')), quiereTruco: p(this.rate('quiereTruco')),
+        quiereEnvido: p(this.rate('quiereEnvido')), mentiraTruco: p(this.rate('trucoMentira')), mentiraEnvido: p(this.rate('envidoMentira')),
+        abandona: p(this.rate('mazo')), primeraFuerte: p(this.rate('primeraFuerte')), presion: p(this.rate('quierePresion')),
+        cantosGanando: c.ganando.manos ? `${(c.ganando.cantos / c.ganando.manos).toFixed(2)} por mano` : '—', cantosPerdiendo: c.perdiendo.manos ? `${(c.perdiendo.cantos / c.perdiendo.manos).toFixed(2)} por mano` : '—' };
+    }
+  }
+
+  return { observe, opponentHands, evaluateCards, envidoWin, respond, onTurn, play, declare, agentFor, levelOf, OpponentModel, tables, equity, pct, solve, PERS, LEVELS, ALL, last: null, history: [] };
+})();
+if (typeof module !== 'undefined') module.exports = { IA };
 
 </script>
 <!-- 2 · NAIPES -->
@@ -1803,7 +2728,7 @@ const qFlatDown = (yaw) => qAxis(AY, yaw).multiply(qAxis(AX, Math.PI / 2));     
 // Mazo sobre la mesa (a la derecha) y columnas de cada baza (mi carta adelante, la del rival atrás)
 const DECK_POS = new V3(0.3, 0, -0.15);
 const TABLE_SCALE = 1.2;     // las cartas jugadas se ven un poco más grandes, para leerlas bien desde tu lugar
-const SLOT = (owner, k) => ({ x: (k - 1) * 0.15 + (owner === 'yo' ? 0.027 : -0.027), z: owner === 'yo' ? -0.047 : -0.093 });
+const SLOT = (owner, k) => Mesa4.on ? slot4(owner, k) : ({ x: (k - 1) * 0.15 + (owner === 'yo' ? 0.027 : -0.027), z: owner === 'yo' ? -0.047 : -0.093 });
 const deckMesh = new THREE.Group(); scene.add(deckMesh);
 {
   // Un mazo de verdad: esquinas redondeadas como las cartas, el canto con las capas de cartón, unas cartas de arriba
@@ -1853,6 +2778,10 @@ const deckMesh = new THREE.Group(); scene.add(deckMesh);
 const DECK_SPOT = { yo: { x: 0.3, z: -0.07, yaw: 0.35 }, rival: { x: -0.3, z: -0.23, yaw: 0.35 + Math.PI } };
 // delante de cada uno, donde se mezcla y se reparte (vos lo ves abajo, en primera persona; el rival, enfrente)
 const DECK_FRONT = { yo: { x: 0, z: 0.035, yaw: 0 }, rival: { x: 0, z: -0.22, yaw: Math.PI } };
+// de a 4: delante y a la derecha de cada lugar (sin pisar las filas de cartas jugadas ni la hojita)
+const DECK_FRONT4 = { yo: { x: 0, z: 0.035, yaw: 0 }, der: { x: 0.31, z: -0.12, yaw: Math.PI / 2 }, frente: { x: 0, z: -0.25, yaw: Math.PI }, izq: { x: -0.31, z: -0.12, yaw: -Math.PI / 2 } };
+const DECK_SPOT4 = { yo: { x: 0.2, z: 0.07, yaw: 0.3 }, der: { x: 0.34, z: -0.3, yaw: Math.PI / 2 + 0.35 }, frente: { x: -0.17, z: -0.31, yaw: Math.PI + 0.35 }, izq: { x: -0.33, z: 0.06, yaw: -Math.PI / 2 + 0.35 } };
+const SEAT_POS = { yo: { x: 0, z: 0.35 }, rival: { x: 0, z: -0.45 }, frente: { x: 0, z: -0.45 }, der: { x: 0.6, z: -0.12 }, izq: { x: -0.6, z: -0.12 } };
 const deckState = { x: DECK_POS.x, z: DECK_POS.z, yaw: 0.35, dealer: null };
 const deckTopPose = (k = 0) => ({ pos: new V3(deckState.x, 0.0095 + k * 0.0004, deckState.z), quat: qFlatDown(-deckState.yaw) });
 
@@ -1921,7 +2850,7 @@ function fanLayout() {
 }
 const query = {
   hitTest(p, margin, preferId) {
-    if (!rig.fan.visible) return null;
+    if (!rig.fan.visible || (runtime.frameT ?? 0) - (rig.fan.shownAt ?? -1e9) < (settings.fanGuardMs ?? 500)) return null;   // las cartas recién suben a la mano
     const { ids, spreads } = fanLayout();
     const pv = { x: rig.fan.pivot.x + fanSide(), z: rig.fan.pivot.z + fanDrop() };
     const idx = fanPick(p, pv, rig.fan.roll, spreads, CH + margin * 2, ids.indexOf(preferId));
@@ -1930,7 +2859,7 @@ const query = {
   isInPlayZone(id, p) { const c = card(id); return !!c && p.z + c.off.z <= HAND_PLANE.playLine; },
 };
 const card = (id) => rig.cards.find((c) => c.id === id);
-const allCards = () => rig.cards.concat(rig.rival);
+const allCards = () => (Mesa4.on ? rig.cards.concat(rig.rival, Mesa4.cards) : rig.cards.concat(rig.rival));
 
 // Vuelo genérico de una carta: arco, aleteo, golpe contra el paño y pequeño deslizamiento
 function flyTo(c, final, qFinal, { speed = 1, mode = 'lanzamiento', onLand } = {}) {
@@ -2024,6 +2953,10 @@ const Rig = {
         target = { pos: new V3((c.i - 1) * 0.05, REST_Y + 0.02, -TABLE.depth / 2 + 0.02), quat: qFlatDown(Math.PI) }; om = 9;
         if (c.pos.z < -TABLE.depth / 2 + 0.06) { c.mode = 'en-mano-rival'; c.root.visible = false; }   // la levanta el rival
       } else if (c.mode === 'reparto-rival') { target = deckTopPose(c.i); }
+      else if (c.mode === 'reparto-seat') {                  // de a 4: la carta va del mazo a la mano de cada compu
+        target = c.delay > 0 ? deckTopPose(c.i) : seatHandPose(c); om = 9;
+        if (c.delay <= 0 && c.pos.distanceTo(target.pos) < 0.012) c.mode = 'bot-mano';
+      } else if (c.mode === 'bot-mano') { target = seatHandPose(c); om = 9; }
       else if (c.mode === 'recoger') {
         target = deckTopPose(c.i); om = 8;
         if (c.pos.distanceTo(target.pos) < 0.01) { c.mode = 'oculta'; c.root.visible = false; }
@@ -2300,13 +3233,24 @@ const Mouse = {
 const pusher = new PushDetector(settings);
 const Controller = {
   onFrame(res, t, aspect) {
+    runtime.frameT = t;
     const lms = res && res.landmarks ? res.landmarks : [];
     const hd = res && (res.handedness || res.handednesses) || [];
     const hands = lms.map((lm, i) => ({ ...handFeatures(lm, res.worldLandmarks?.[i], aspect || 16 / 9), lm, label: hd[i]?.[0]?.categoryName || null, labelScore: hd[i]?.[0]?.score ?? 0 }));
     // roles por continuidad: la mano que sostiene sigue siendo la misma; recordamos dónde estaba hasta 1,5 s
     if (t - runtime.lastHolderSeen > 1500) runtime.holderPalm = null;
     if (t - runtime.lastSeen > 1500) runtime.playerAnchorRaw = null;
-    const roles = assignRoles(hands, settings, { busy: busy(), playerAnchor: runtime.playerAnchorRaw, holderPalm: runtime.holderPalm });
+    let roles = assignRoles(hands, settings, { busy: busy(), playerAnchor: runtime.playerAnchorRaw, holderPalm: runtime.holderPalm });
+    // Si la continuidad dejó los roles al revés (pasa cuando una mano se pierde un momento), y el detector ve claro
+    // izquierda y derecha durante ~1/3 de segundo, se corrige: la que sostiene es la del lado calibrado.
+    if (settings.holderLabel && hands.length === 2 && hands[0].label && hands[1].label && hands[0].label !== hands[1].label
+        && hands[0].labelScore > 0.8 && hands[1].labelScore > 0.8) {
+      const byLabel = hands[0].label === settings.holderLabel ? 0 : 1;
+      if (roles.holder !== byLabel) {
+        runtime.roleConflict = (runtime.roleConflict || 0) + 1;
+        if (runtime.roleConflict >= 10 && !busy()) { roles = { holder: byLabel, player: 1 - byLabel }; runtime.holderPalm = hands[byLabel].palm; runtime.playerAnchorRaw = hands[1 - byLabel].anchor; runtime.roleConflict = 0; }
+      } else runtime.roleConflict = 0;
+    } else runtime.roleConflict = 0;
     runtime.hands = hands; runtime.roles = roles; runtime.handsCount = hands.length;
     // si todavía no sabemos cuál es la mano que sostiene (sin calibrar), se aprende la primera vez que se ven las dos bien
     // Sin calibrar todavía: se aprende cuál es (izquierda/derecha del detector) la mano que sostiene, por votos,
@@ -2330,16 +3274,16 @@ const Controller = {
         if (!rig.fan.visible) { rig.fan.pivot = { x: rig.fan.target.x, z: rig.fan.target.z }; rig.fan.roll = rig.fan.target.roll; }
         // Última carta: la mano que la sostiene la puede tirar empujando hacia la mesa
         const inHand = rig.cards.filter((c) => c.mode === 'mano');
-        if (settings.lastCardPush && rig.fan.visible && inHand.length === 1 && !busy() && !Mouse.dragging && !Director.paused && game.canPlay('yo') && !Director.rivalBusy) {
+        if (settings.lastCardPush && rig.fan.visible && t - (rig.fan.shownAt ?? -1e9) > 900 && inHand.length === 1 && !busy() && !Mouse.dragging && !Director.paused && game.canPlay('yo') && !Director.rivalBusy) {
           if (!UI.lastCardHinted) { UI.lastCardHinted = true; setTimeout(() => { if (rig.cards.filter((c) => c.mode === 'mano').length === 1) UI.hint('Te queda una: empujá esa mano hacia la mesa para tirarla.', 4500); }, 700); }
           const push = pusher.update(t, p, holder.scaleLog);
           if (push) { Sound.pick(); Director.tryPlay(inHand[0].id, { x: push.vx, z: push.vz }, 'lanzamiento'); machine.lastDecision = `Última carta tirada con la mano que sostiene (${push.forward.toFixed(2)} m/s)`; }
         } else pusher.reset();
       }
-      if (!rig.fan.visible) { rig.fan.visible = true; Rig.pickUp(); }
+      if (!rig.fan.visible) { rig.fan.visible = true; rig.fan.shownAt = t - (rig.fan.hiddenAt != null && t - rig.fan.hiddenAt < 800 ? 1e6 : 0); Rig.pickUp(); }   // las levantaste de la mesa
     } else if (t - runtime.lastHolderSeen > Math.max(settings.lostGraceMs, 450)) {
-      runtime.holderLm = null;
-      if (rig.fan.visible && !Mouse.active()) { rig.fan.visible = false; if (!busy()) Rig.putDown(); }
+      runtime.holderLm = null; pusher.reset();
+      if (rig.fan.visible && !Mouse.active()) { rig.fan.visible = false; rig.fan.hiddenAt = t; if (!busy()) Rig.putDown(); }
       filt.pu.reset(); filt.pv.reset(); filt.roll.reset();
     }
 
@@ -2500,7 +3444,8 @@ const resetCards = () => { $('final').classList.remove('show'); Rig.gather(); cl
 $('debugBtn').onclick = toggleDebug; $('resetBtn').onclick = resetCards;
 window.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
-  if (e.key === 'd' || e.key === 'D') toggleDebug();
+  if (e.key === 'D' && e.shiftKey) { IADiag.toggle(); return; }
+  if (e.key === 'd') toggleDebug();
   if (e.key === 'r' || e.key === 'R') resetCards();
   if (e.key === 'v' || e.key === 'V') Voice.toggle();
   if (e.key === 'p' || e.key === 'P' || (e.key === 'Escape' && Director.paused)) Director.paused ? Director.resume() : Director.pause('yo');
@@ -2517,6 +3462,7 @@ if (INVITE) {
 // qué hacer cuando la cámara está lista (y la calibración hecha)
 function proceed(mode) {
   if (mode === 'practica') return Practice.start();
+  if (mode === 'bot' && +settings.jugadores === 4) return Mesa4.start();
   if (mode === 'host') return Net.host();
   if (mode === 'guest') return Net.join(INVITE);
   Director.start();
@@ -2554,7 +3500,7 @@ $('mouseBtn').onclick = () => begin(INVITE ? 'guest' : 'bot', false);
 /* ==========================================================================
    8 · PARTIDA: motor de reglas + computadora rival + cantos + turno
    ========================================================================== */
-const game = new TrucoGame({ target: 30, flor: settings.flor });
+let game = new TrucoGame({ target: 30, flor: settings.flor });   // de a 4, se reemplaza por TrucoGame4
 const WHO = { yo: 'Vos', rival: 'El rival' };
 // El rival habla (voz del navegador). Mientras habla, no se escuchan cantos para no confundirlo con los tuyos.
 const Talk = {
@@ -2574,7 +3520,7 @@ const Talk = {
     }
     if (!window.speechSynthesis) return;
     if (!this.voice) this.pick();
-    const u = new SpeechSynthesisUtterance(text); u.lang = this.voice?.lang || 'es-AR'; if (this.voice) u.voice = this.voice;
+    const u = new SpeechSynthesisUtterance(text); u.pitch = this.pitch || 1; this.pitch = 1; u.lang = this.voice?.lang || 'es-AR'; if (this.voice) u.voice = this.voice;
     u.rate = 1.05; u.pitch = 0.92;
     // mientras habla el rival, el micrófono ignora SUS palabras (eco por los parlantes), pero no las tuyas.
     // Nunca queda silenciado para siempre: si el navegador no avisa que terminó, se libera solo.
@@ -2599,7 +3545,7 @@ const Banner = {
   hide() { $('cantoBanner').classList.remove('show'); },
   // cada canto o respuesta, de cualquiera de los dos, se anuncia grande en el medio
   canto(by, r) {
-    const resp = r.kind === 'respuesta', other = Net.role ? 'tu amigo' : 'la compu';
+    const resp = r.kind === 'respuesta', other = Mesa4.on ? NAME4[by] : Net.role ? 'tu amigo' : 'la compu';
     const who = by === 'yo' ? (resp ? 'Respondiste' : 'Cantaste') : `${resp ? 'Respondió' : 'Cantó'} ${other}`;
     const text = resp || r.kind === 'aviso' ? r.label : `¡${r.label}!`;
     this.show(text, who, { big: true, tone: r.key === 'quiero' ? 'yes' : r.key === 'noquiero' || r.key === 'mazo' ? 'no' : '', ms: 2600 });
@@ -2613,8 +3559,10 @@ const Director = {
   // ¿quién es el rival? la computadora (null), o una persona conectada (Net.role = 'host' | 'guest')
   get vsBot() { return !Net.role; },
   start() {
+    if (Mesa4.on) return Mesa4.start();
     if (Net.role === 'guest') return;                                      // el invitado recibe la partida del anfitrión
-    game.flor = !!settings.flor; game.target = +settings.target || 30; Bot.level = settings.dificultad || 'normal';
+    game.flor = !!settings.flor; game.target = +settings.target || 30;
+    Bot.setup(settings.dificultad || 'avanzado', settings.personalidad || 'al azar', Perfil.model);   // nivel y estilo de la compu (personalidad nueva en cada partida si es "al azar")
     game.newGame(); Anotador.reset(); $('final').classList.remove('show'); History.startGame();
     Net.send({ t: 'newGame' });
     this.startHand(true);
@@ -2623,7 +3571,7 @@ const Director = {
     if (Net.role === 'guest') return;
     clearTimeout(this.botTimer); clearTimeout(this.nextTimer); RivalCard.last = '';
     if (!first) game.newHand();
-    machine.reset(); renderCantos(); Turn.reset();
+    machine.reset(); renderCantos(); Turn.reset(); Perfil.handStart(game);
     Net.sendDeal();
     // se mezcla y corta el pie; después se reparte
     // reparte el pie (el mazo va a su derecha) y corta el mano; después se reparte
@@ -2639,9 +3587,10 @@ const Director = {
     if (Net.role === 'host') Net.flush();
     if (game.over) return this.gameOver();
     if (game.handOver || !this.vsBot) return;                             // con una persona, el rival juega solo
-    if (game.declare) { if (game.actor() === 'rival') this.schedule(() => this.botDeclare(), 1500); return; }
+    // los tiempos de la compu son al azar y no dependen de sus cartas (no delatan si tiene buena o mala mano)
+    if (game.declare) { if (game.actor() === 'rival') this.schedule(() => this.botDeclare(), 1200 + Math.random() * 700); return; }
     const top = game.pending[game.pending.length - 1];
-    if (top && top.by === 'yo') return this.schedule(() => this.botRespond(), 2300);   // deja tiempo para "Anular"
+    if (top && top.by === 'yo') return this.schedule(() => this.botRespond(), 2100 + Math.random() * 1100);   // deja tiempo para "Anular"
     if (!top && game.turn === 'rival' && !this.rivalBusy) return this.schedule(() => this.botTurn(), 1300 + Math.random() * 900);
   },
   // lo que hace la computadora espera si la partida está en pausa
@@ -2702,7 +3651,7 @@ const Director = {
   },
   // Tus tantos (botón, voz o tiempo cumplido)
   declare(what, source) {
-    if (this.paused) return;
+    if (this.paused || Mesa4.on) return;
     if (!game.declare || game.actor() !== 'yo') return;
     if (Net.role === 'guest') { Net.act({ a: 'declare', what }); if (source === 'voz') Sound.pick(); return; }
     const r = game.declareTantos('yo', what);
@@ -2718,7 +3667,12 @@ const Director = {
   handEnd(ev) {
     clearTimeout(this.botTimer);
     const why = { bazas: '', 'no quiero': ' · no quiso', mazo: ' · al mazo', tiempo: ' · se acabó el tiempo' }[ev.reason] ?? '';
-    History.hand(ev);
+    History.hand(ev); if (this.vsBot) Perfil.learn(game);   // la compu aprende cómo jugás
+    const er = game.envido.result;
+    if (this.vsBot && er && !er.refused && er.winner === 'rival' && typeof er.said?.rival === 'number') {   // muestra las cartas que justifican sus tantos
+      const pr = envidoCards(game.dealt.rival);
+      setTimeout(() => RivalCard.set(`Mis ${er.said.rival}: ${pr.map(cardName).join(' y ')}`, true, 4200), 3300);
+    }
     setTimeout(() => {
       Banner.show(ev.winner === 'yo' ? `+${ev.points} para vos` : `+${ev.points} para ${RIVAL()}`, `Mano terminada${why}`, { resp: true, ms: 2600 });
       Anotador.sync(game.scores);
@@ -2733,7 +3687,7 @@ const Director = {
     History.endGame(game.over, game.scores);
     $('finalTitle').textContent = game.over === 'yo' ? '¡Ganaste la partida!' : Net.role ? 'Ganó tu amigo' : 'Ganó el rival';
     $('finalScore').textContent = `${game.scores.yo} a ${game.scores.rival}`;
-    $('finalStats').innerHTML = History.summary();
+    $('finalStats').innerHTML = History.summary() + (this.vsBot && Perfil.texto() ? `<p class="perfil">${Perfil.texto()}</p>` : '');
     $('newGameBtn').style.display = Net.role === 'guest' ? 'none' : '';
     $('final').classList.add('show');
   },
@@ -2742,6 +3696,7 @@ const Director = {
     const c = card(id);
     if (!c || c.mode === 'vuelo' || c.mode === 'jugada') return;              // nunca dos veces la misma carta
     if (Practice.on) return Practice.play(id, velocity, mode);
+    if (Mesa4.on) return Mesa4.tryPlay(id, velocity, mode);
     if (this.paused || this.rivalBusy || !game.canPlay('yo')) {
       Rig.cancel(id);
       UI.hint(this.paused ? 'La partida está en pausa.' : game.declare ? 'Primero se dicen los tantos.' : game.pending.length ? 'Primero hay que responder el canto.'
@@ -2761,6 +3716,7 @@ const Director = {
   },
   // Cantos míos (voz o botón)
   sing(key, source) {
+    if (Mesa4.on) return Mesa4.sing(key, source);
     if (this.paused) { UI.hint('La partida está en pausa.', 1600); return; }
     const via = source === 'voz' ? ' · por voz' : '';
     if (Net.role === 'guest') {
@@ -2779,13 +3735,13 @@ const Director = {
     this.handle(r.events); this.afterChange();
   },
   undo() {
-    if (!this.undoSnap || this.paused || !this.vsBot) return;
+    if (!this.undoSnap || this.paused || !this.vsBot || Mesa4.on) return;
     Object.assign(game, JSON.parse(this.undoSnap)); this.undoSnap = null; clearTimeout(this.botTimer); UI.hint('Canto anulado.', 1800); this.afterChange();
   },
   // Lo que canta el rival (computadora o persona): se ve en su tarjeta; la computadora además lo dice con su frase
   rivalSang(r) {
     const isResp = r.kind === 'respuesta';
-    const txt = this.vsBot ? (frase(r.key) || r.label) : isResp ? r.label : `¡${r.label}!`;
+    const txt = this.vsBot && settings.frases !== false ? (frase(r.key) || r.label) : isResp ? r.label : `¡${r.label}!`;   // la charla es solo ambiente: el canto oficial es r.key
     RivalCard.set(txt, true, isResp ? 3200 : 4000); isResp ? Sound.pick() : Sound.land(0.5); Banner.canto('rival', r);
     if (this.vsBot) Talk.say(txt, r.key); else Voice.hearRemote([r.key]);
     if (Net.role === 'host') Net.queue([{ type: 'canto', by: 'rival', key: r.key, label: r.label, kind: r.kind }]);
@@ -2827,6 +3783,7 @@ const Director = {
   },
   // Se acabó el tiempo de mi turno
   timeout() {
+    if (Mesa4.on) return Mesa4.timeout();
     if (game.declare && game.actor() === 'yo') {   // se dicen solos, sin errores
       const d = game.declare; return this.declare(d.step === 0 || d.pts.yo > manoSaid(d) ? 'tantos' : 'buenas');
     }
@@ -2846,7 +3803,7 @@ const Director = {
 const manoSaid = (d) => (typeof d.said?.[d.order[0]] === 'number' ? d.said[d.order[0]] : d.pts?.[d.order[0]] ?? 0);
 // Tus tantos: aparecen en el lugar de la barra de cantos cuando te toca decirlos
 function renderTantos() {
-  const d = game.declare, mine = d && game.actor() === 'yo' && !Director.paused;
+  const d = game.declare, mine = !Mesa4.on && d && game.actor() === 'yo' && !Director.paused;
   $('cantoDock').classList.toggle('declaring', !!mine); $('tantosBar').classList.toggle('on', !!mine);
   if (!mine) return;
   $('tantosLabel').textContent = d.step === 0 ? 'Sos mano · tus tantos' : `${Net.role ? 'Tu amigo' : 'Él'} tiene ${manoSaid(d)}`;
@@ -2884,7 +3841,8 @@ function renderCantos() {
     if (game.declare) { html = `<b>${game.envido.chain.map((k) => CANTO_INFO[k].label).join(' · ')}</b> querido · ${game.actor() === 'yo' ? 'decí tus tantos' : 'dice sus tantos'}`; wait = game.actor() === 'yo'; }
     else if (top) {
       const lab = top.family === 'envido' ? game.envido.chain.map((k) => CANTO_INFO[k].label).join(' · ') : tLab;
-      html = `<b>¡${lab}!</b> ${top.by === 'yo' ? `cantaste vos · esperando respuesta` : `cantó ${RIVAL()} · te toca responder`}`; wait = top.by !== 'yo';
+      const singer = top.seat && top.seat !== 'yo' ? NAME4[top.seat] : null;
+      html = `<b>¡${lab}!</b> ${top.by === 'yo' ? `${singer ? `cantó ${singer}` : 'cantaste vos'} · esperando respuesta` : `cantó ${singer || RIVAL()} · te toca responder`}`; wait = top.by !== 'yo';
     } else if (game.truco.status === 'quiero' && !game.handOver) html = `<b>${tLab}</b> querido · vale ${game.truco.level + 1}`;
     chip.innerHTML = html; chip.classList.toggle('on', !!html && UI.started && !Practice.on); chip.classList.toggle('wait', wait);
   }
@@ -3025,12 +3983,12 @@ const Turn = {
     const top = game.pending[game.pending.length - 1], arc = $('turnArc'), prog = $('turnProg'), dec = game.declare;
     const L = prog.getTotalLength ? prog.getTotalLength() : 408;
     prog.style.strokeDasharray = `${L}`; prog.style.strokeDashoffset = `${L * (1 - (this.who ? f : 0))}`;
-    arc.classList.toggle('low', low); arc.classList.toggle('rival', this.who === 'rival');
+    arc.classList.toggle('low', low); arc.classList.toggle('rival', !!this.who && this.who !== 'yo');
     arc.classList.toggle('dim', rig.fan.visible && rig.cards.some((c) => c.mode === 'mano' || c.mode === 'sostenida'));   // no tapar tu mano
     $('turnWho').textContent = Director.paused ? 'En pausa' : !this.who || Shuffle.anim ? (game.over ? 'Fin de la partida' : Shuffle.anim ? 'Mezclando' : 'Repartiendo')
-      : dec ? (this.who === 'yo' ? 'Tus tantos' : 'Sus tantos')
-      : top ? (this.who === 'yo' ? 'Respondé' : 'Responde él')
-      : (this.who === 'yo' ? 'Tu turno' : 'Juega él');
+      : dec ? (this.who === 'yo' ? 'Tus tantos' : Mesa4.on ? `Tantos: ${NAME4[this.who]}` : 'Sus tantos')
+      : top ? (this.who === 'yo' ? 'Respondé' : Mesa4.on ? `Responde ${NAME4[this.who]}` : 'Responde él')
+      : (this.who === 'yo' ? 'Tu turno' : Mesa4.on ? `Juega ${NAME4[this.who]}` : 'Juega él');
     const s = Math.ceil(this.left); $('turnTime').textContent = this.who ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : '';
     $('manoTag').classList.toggle('on', UI.started && game.mano === 'yo' && !game.over && !game.handOver);
     $('pauseBtn').style.visibility = UI.started && !game.over ? 'visible' : 'hidden';
@@ -3234,6 +4192,7 @@ Material.applyIllustrations();
 /* ---- Opciones de partida (en el inicio) ---------------------------------------- */
 const Options = {
   init() {
+    settings.dificultad = IA.levelOf(settings.dificultad);   // los niveles viejos (fácil/normal/difícil) pasan a los nuevos
     for (const seg of document.querySelectorAll('#opts .seg')) {
       seg.onclick = (e) => {
         const b = e.target.closest('button'); if (!b) return;
@@ -3247,7 +4206,8 @@ const Options = {
   render() {
     for (const seg of document.querySelectorAll('#opts .seg'))
       for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', String(settings[seg.dataset.k]) === b.dataset.v);
-    $('rivalName').innerHTML = Net.role ? `Tu amigo · <small>en línea</small>` : `Computadora · <small>${settings.dificultad || 'normal'}</small>`;
+    if (typeof INVITE !== 'undefined' && !INVITE) $('startLabel').textContent = +settings.jugadores === 4 ? 'De a 4 con la compu' : 'Contra la computadora';
+    $('rivalName').innerHTML = Net.role ? `Tu amigo · <small>en línea</small>` : `Computadora · <small>${(IA.LEVELS[IA.levelOf(settings.dificultad)]?.nombre || '').toLowerCase()}</small>`;
     $('historyLine').innerHTML = History.summary(true);
   },
 };
@@ -3290,7 +4250,7 @@ const Shuffle = {
   // reparte desde ahí y al final deja el mazo a su derecha. done: se llama cuando hay que repartir
   play(cutter, done, dealer = OTHER[cutter]) {
     this.ensure(); this.slide = null;
-    const to = DECK_FRONT[dealer], far = Math.hypot(deckState.x - to.x, deckState.z - to.z) > 0.005;
+    const to = (Mesa4.on ? DECK_FRONT4 : DECK_FRONT)[dealer], far = Math.hypot(deckState.x - to.x, deckState.z - to.z) > 0.005;
     const move = far ? { from: { x: deckState.x, z: deckState.z, yaw: deckState.yaw }, to, t: 0 } : null;
     deckState.dealer = dealer;
     const tops = deckMesh.userData.tops; tops.forEach((t) => (t.visible = false));
@@ -3316,7 +4276,7 @@ const Shuffle = {
   update(dt) {
     const sl = this.slide;
     if (sl) {                                          // esperar a que salga la última carta y dejar el mazo a la derecha
-      if (!sl.move) { if (this.dealingOut()) return; sl.move = { from: { x: deckState.x, z: deckState.z, yaw: deckState.yaw }, to: DECK_SPOT[sl.dealer] }; sl.t = 0; }
+      if (!sl.move) { if (this.dealingOut()) return; sl.move = { from: { x: deckState.x, z: deckState.z, yaw: deckState.yaw }, to: (Mesa4.on ? DECK_SPOT4 : DECK_SPOT)[sl.dealer] }; sl.t = 0; }
       sl.t += dt; if (this.glide(sl.move, sl.t, 0.75)) this.slide = null;
       return;
     }
@@ -3333,9 +4293,10 @@ const Shuffle = {
     } else if (a.phase === 'espera') {                // esperás para cortar vos; si no, corta solo
       if (a.t > 2.6) { a.phase = 'corte'; a.t = 0; }
     } else if (a.phase === 'corte') {                 // el pie levanta la mitad de arriba, la apoya al lado y se completa
-      const flip = Math.cos(deckState.yaw) < 0 ? -1 : 1, dir = (a.cutter === 'yo' ? 1 : -1) * flip, s = clamp(a.t / 0.9, 0, 1);   // hacia el que corta
+      // la mitad de arriba va hacia el que corta (pasada al sistema del mazo, que está girado)
+      const sp = SEAT_POS[a.cutter] || SEAT_POS.rival, w = new V3(sp.x - deckState.x, 0, sp.z - deckState.z).normalize().applyAxisAngle(AY, -deckState.yaw), s = clamp(a.t / 0.9, 0, 1);
       const out = s < 0.45 ? easeInOutCubic(s / 0.45) : s < 0.6 ? 1 : 1 - easeInOutCubic((s - 0.6) / 0.4);
-      P.position.set(-out * 0.05, H * 0.55 + Math.sin(Math.min(1, s * 2.2) * Math.PI) * 0.02, dir * out * 0.075); P.rotation.z = -out * 0.1;
+      P.position.set(w.x * out * 0.075, H * 0.55 + Math.sin(Math.min(1, s * 2.2) * Math.PI) * 0.02, w.z * out * 0.075); P.rotation.z = -out * 0.1;
       if (s >= 1) {
         P.visible = false; deckMesh.userData.block.scale.z = 1; deckMesh.userData.tops.forEach((t) => (t.visible = true));
         const fn = a.done, dealer = deckState.dealer; this.anim = null; if (a.cutter === 'rival' && !Net.role) RivalCard.set('Cortó el mazo', false, 1200);
@@ -3455,7 +4416,9 @@ const Net = {
   // servidor de salas: el público y gratuito de PeerJS (o uno propio con ?peerhost=…&peerport=…)
   peerOpts() {
     const q = new URLSearchParams(location.search), host = q.get('peerhost');
-    const ice = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:global.stun.twilio.com:3478' }] };
+    // STUN para encontrarse y TURN público de respaldo (Open Relay) para redes que no dejan conectar directo (datos del celular, oficinas)
+    const ice = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:global.stun.twilio.com:3478' },
+      { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' }] };
     return host ? { host, port: +(q.get('peerport') || 9000), path: '/', secure: q.get('peersecure') === '1', debug: 1, config: ice } : { debug: 1, config: ice };
   },
   async getMic() {
@@ -3677,6 +4640,250 @@ function drawRemote(now) {
   return true;
 }
 
+/* ==========================================================================
+   MESA DE A 4 — vos y Beto (tu compañero, enfrente) contra Cacho (a tu derecha) y Rulo (a tu izquierda).
+   Todo se juega en tu computadora. El juego va siempre hacia la derecha: vos → Cacho → Beto → Rulo.
+   ========================================================================== */
+const NAME4 = { yo: 'vos', der: 'Cacho', frente: 'Beto', izq: 'Rulo' };
+const PITCH4 = { der: 0.85, frente: 1.05, izq: 1.2 };
+// dónde está sentado cada uno: hacia dónde mira (yaw), su mano sobre la mesa y la fila de cartas que va jugando
+const SEAT_GEO = {
+  yo: { yaw: 0, row: { x: 0, z: -0.025 } },
+  der: { yaw: Math.PI / 2, row: { x: 0.205, z: -0.115 }, hand: { x: 0.43, z: -0.12 }, tag: { x: 0.43, z: -0.12 } },
+  frente: { yaw: Math.PI, row: { x: 0, z: -0.205 }, hand: { x: 0, z: -0.315 }, tag: { x: 0, z: -0.33 } },
+  izq: { yaw: -Math.PI / 2, row: { x: -0.205, z: -0.115 }, hand: { x: -0.43, z: -0.12 }, tag: { x: -0.43, z: -0.12 } },
+};
+const seatRight = (s) => { const y = SEAT_GEO[s].yaw; return { x: Math.cos(y), z: -Math.sin(y) }; };
+function slot4(s, k) {
+  const g = SEAT_GEO[s === 'rival' ? 'frente' : s], r = seatRight(s === 'rival' ? 'frente' : s), d = (k - 1) * 0.075;
+  return { x: g.row.x + r.x * d, z: g.row.z + r.z * d };
+}
+function seatHandPose(c) {
+  const g = SEAT_GEO[c.owner], r = seatRight(c.owner), d = (c.i - 1) * 0.02;
+  return { pos: new V3(g.hand.x + r.x * d, REST_Y + c.i * 0.0006, g.hand.z + r.z * d), quat: qFlatDown(g.yaw + (c.i - 1) * 0.14) };
+}
+
+const Mesa4 = {
+  on: false, busy: false, cards: [], tags: {}, advised: null, nextTimer: 0, overShown: null,
+  build() {
+    if (this.cards.length) return;
+    for (const s of ['der', 'frente', 'izq']) for (let i = 0; i < 3; i++) this.cards.push(makeCard(s, i));
+    for (const s of ['der', 'frente', 'izq']) {
+      const el = document.createElement('div'); el.className = 'seatTag' + (s === 'frente' ? ' mate' : '');
+      el.innerHTML = `<div class="bubble"></div><div class="plate"><span class="av">${NAME4[s][0]}</span><span><b>${NAME4[s]}</b> <small>${s === 'frente' ? 'tu compañero' : 'rival'}</small></span><span class="badge" hidden></span></div>`;
+      document.body.appendChild(el); this.tags[s] = el;
+    }
+  },
+  say(s, text, ms = 3400) {
+    const b = this.tags[s]?.querySelector('.bubble'); if (!b) return;
+    b.textContent = text; b.classList.add('on'); clearTimeout(b._t); b._t = setTimeout(() => b.classList.remove('on'), ms);
+  },
+  speak(s, text, key) { Talk.pitch = PITCH4[s] || 1; Talk.say(text, key); },
+  // posiciona los nombres sobre cada lugar y marca a quién le toca
+  tick() {
+    if (!this.on) return;
+    const r = renderer.domElement.getBoundingClientRect(), a = game.actor();
+    for (const [s, el] of Object.entries(this.tags)) {
+      const t = SEAT_GEO[s].tag, v = new V3(t.x, 0.03, t.z).project(camera);
+      el.style.left = `${r.left + (v.x + 1) / 2 * r.width}px`; el.style.top = `${r.top + (1 - v.y) / 2 * r.height}px`;
+      el.classList.toggle('turn', a === s && !Director.paused);
+      const badge = el.querySelector('.badge'), lab = game.manoSeat === s ? 'Mano' : game.dealer === s ? 'Da' : '';
+      badge.hidden = !lab; badge.textContent = lab;
+    }
+  },
+  start() {
+    this.build(); this.on = true; document.body.classList.add('mesa4');
+    for (const c of rig.rival) { c.mode = 'oculta'; c.root.visible = false; }
+    game = new TrucoGame4({ target: +settings.target || 30 }); Bot4.level = { principiante: 'fácil', intermedio: 'normal', avanzado: 'normal', experto: 'difícil', maestro: 'difícil' }[IA.levelOf(settings.dificultad)] || 'normal';
+    Anotador.reset(); $('final').classList.remove('show'); History.startGame(); this.overShown = null;
+    this.startHand(true);
+  },
+  startHand(first = false) {
+    clearTimeout(Director.botTimer); clearTimeout(this.nextTimer); this.busy = false; this.advised = null;
+    if (!first) game.newHand();
+    machine.reset(); renderCantos(); Turn.reset();
+    const dealer = game.dealer, cutter = nextSeat(dealer, 3);   // corta el de la izquierda del que da
+    if (dealer !== 'yo') this.say(dealer, 'Mezclo yo…', 2600);
+    Shuffle.play(cutter, () => {
+      this.deal(); renderCantos(); Turn.reset();
+      UI.hint(game.manoSeat === 'yo' ? `Sos mano: empezás vos. Dio ${NAME4[dealer]}.` : `Es mano ${NAME4[game.manoSeat]}. ${dealer === 'yo' ? 'Diste vos.' : `Dio ${NAME4[dealer]}.`}`, 3200);
+      this.nextTimer = setTimeout(() => { this.senas(); this.afterChange(); }, 2900);
+    }, dealer);
+  },
+  // se reparte de a una, empezando por el mano, hacia la derecha
+  deal() {
+    rig.heldId = null;
+    for (let r = 0; r < 3; r++) for (let k = 0; k < 4; k++) {
+      const s = nextSeat(game.manoSeat, k), delay = 0.15 + (r * 4 + k) * 0.19;
+      const c = s === 'yo' ? rig.cards[r] : this.cards.find((x) => x.owner === s && x.i === r);
+      setFace(c, game.hands[s][r]); const p = deckTopPose(r); c.pos.copy(p.pos); c.quat.copy(p.quat); c.vel.set(0, 0, 0);
+      c.sel = false; c.anim = null; c.root.visible = true; c.delay = delay; c.mode = s === 'yo' ? 'espera' : 'reparto-seat';
+    }
+  },
+  // tu compañero te pasa sus señas (y la computadora usa las tuyas)
+  senas() {
+    const ss = senasDe(game.hands.frente), env = envidoPoints(game.dealt.frente);
+    const env4 = env >= 27 && game.envidoOpenFor('frente') ? ` · y te marca ${env} de envido` : '';
+    const txt = ss.length ? `Seña: ${ss.map((x) => `${x.gesto} (${x.carta})`).join(', ')}${env4}` : `Seña: cierra los ojos (no tiene nada bravo)${env4}`;
+    this.say('frente', txt, 7000);
+  },
+  afterChange() {
+    renderCantos(); Turn.sync();
+    if (game.over) return this.gameOver();
+    if (game.handOver || this.busy) return;
+    const a = game.actor();
+    if (game.declare) return Director.schedule(() => this.declareNext(), 1150);
+    const top = game.pending[game.pending.length - 1];
+    if (top) {
+      if (a === 'yo') {                                   // te toca contestar: tu compañero te aconseja
+        if (this.advised !== top) { this.advised = top; Director.schedule(() => { const t = Bot4.advice(game); if (t && game.pending[game.pending.length - 1] === top) this.say('frente', t, 4200); }, 900); }
+        return;
+      }
+      return Director.schedule(() => this.botRespond(a), 1700 + Math.random() * 600);
+    }
+    if (a && a !== 'yo') Director.schedule(() => this.botTurn(a), 1000 + Math.random() * 800);
+  },
+  declareNext() {
+    if (!game.declare) return;
+    const s = game.actor(), r = game.declareTantos(s, game.autoDeclare(s)); if (!r.ok) return;
+    this.handle(r.events); this.afterChange();
+  },
+  botTurn(s) {
+    if (!game.canPlay(s) || this.busy) return;
+    const k = Bot4.maybeSing(game, s);
+    if (k) { const r = game.sing(k, s); if (r.ok) return this.sang(s, r); }
+    const id = Bot4.choosePlay(game, s), def = game.hands[s].find((c) => c.id === id), col = game.bazaIndex;
+    const r = game.play(s, id); if (!r.ok) return;
+    this.busy = true; Turn.sync();
+    this.throwSeat(s, def, col, once(() => { this.busy = false; this.handle(r.events.filter((e) => e.type !== 'played')); this.afterChange(); }, 3000));
+  },
+  botRespond(s) {
+    if (game.actor() !== s) return;
+    const ans = Bot4.respond(game, s) || 'quiero';
+    let r = game.sing(ans, s); if (!r.ok) r = game.sing('quiero', s);
+    if (r.ok) this.sang(s, r);
+  },
+  sang(s, r) {
+    const isResp = r.kind === 'respuesta', txt = settings.frases !== false ? frase(r.key) || r.label : r.label;
+    this.say(s, txt, isResp ? 3000 : 3800); this.speak(s, txt, r.key);
+    isResp ? Sound.pick() : Sound.land(0.5); Banner.canto(s, r);
+    this.handle(r.events); this.afterChange();
+    if (!isResp && r.kind !== 'aviso' && game.actor() === 'yo') UI.hint('Te toca responder por tu pareja: “quiero” o “no quiero”.', 3000);
+  },
+  throwSeat(s, def, col, onLand) {
+    const c = this.cards.find((k) => k.owner === s && k.mode === 'bot-mano') || this.cards.find((k) => k.owner === s && ['reparto-seat', 'oculta'].includes(k.mode));
+    if (!c) { onLand && onLand(); return; }
+    setFace(c, def); c.delay = 0; c.root.visible = true;
+    const p = slot4(s, col), yaw = SEAT_GEO[s].yaw + (Math.random() - 0.5) * 0.35;
+    flyTo(c, new V3(p.x + (Math.random() - 0.5) * 0.01, REST_Y + 0.0012 * ++rig.order, p.z + (Math.random() - 0.5) * 0.01), qFlatUp(yaw), { speed: 1.1, onLand });
+    this.say(s, `Jugó ${cardName(def)}`, 2000);
+  },
+  // lo tuyo: tirar, cantar, el tiempo
+  tryPlay(id, velocity, mode) {
+    if (Director.paused || this.busy || !game.canPlay('yo')) {
+      Rig.cancel(id);
+      UI.hint(Director.paused ? 'La partida está en pausa.' : game.declare ? 'Se están diciendo los tantos.' : game.pending.length ? 'Primero hay que responder el canto.'
+        : game.handOver ? 'La mano ya terminó.' : `Esperá tu turno: juega ${NAME4[game.turn] || '…'}.`, 2000);
+      return;
+    }
+    const col = game.bazaIndex, r = game.play('yo', id);
+    if (!r.ok) { Rig.cancel(id); UI.hint(r.reason, 2000); return; }
+    Rig.throwMine(id, velocity, mode, col); UI.onPlayed();
+    this.handle(r.events); this.afterChange();
+  },
+  sing(key, source) {
+    if (Director.paused) { UI.hint('La partida está en pausa.', 1600); return; }
+    const r = game.sing(key, 'yo');
+    if (!r.ok) { if (r.reason) UI.hint(r.reason, 2600); return; }
+    Banner.canto('yo', r); if (source === 'voz') UI.hint('Te escuché · por voz', 1400);
+    r.kind === 'respuesta' ? Sound.pick() : Sound.land(0.5);
+    this.handle(r.events); this.afterChange();
+  },
+  timeout() {
+    const top = game.pending[game.pending.length - 1];
+    if (top && top.by === 'rival') { Banner.show('No quiero', 'Se acabó el tiempo', { resp: true }); const r = game.sing('noquiero', 'yo'); this.handle(r.events); this.afterChange(); return; }
+    if (!game.canPlay('yo')) return;
+    const low = game.hands.yo.slice().sort((a, b) => trucoRank(a) - trucoRank(b))[0];
+    Banner.show('Se acabó tu tiempo', 'Se juega tu carta más baja', { resp: true });
+    if (rig.heldId) machine.reset();
+    this.tryPlay(low.id, { x: 0, z: -0.3 }, 'apoyo');
+  },
+  handle(events) {
+    for (const ev of events) {
+      if (ev.type === 'baza') {
+        const txt = ev.winner === 'parda' ? 'Parda' : `Baza para ${ev.winner === 'yo' ? 'ustedes' : 'ellos'}${ev.seat && ev.seat !== 'yo' ? ` · la ganó ${NAME4[ev.seat]}` : ev.seat === 'yo' ? ' · la ganaste vos' : ''}`;
+        setTimeout(() => UI.hint(txt, 1800), 350);
+      } else if (ev.type === 'declarar') {
+        Banner.show('Envido querido', ev.first === 'yo' ? 'Sos mano: decís primero' : `Dice primero ${NAME4[ev.first]}, que es mano`, { resp: true, ms: 2200 });
+      } else if (ev.type === 'tantos') {
+        const v = ev.value, txt = v === 'buenas' ? 'Son buenas' : v === 'paso' ? 'Paso (ya gana mi pareja)' : ev.first ? `Tengo ${v}` : `${v} son mejores`;
+        if (ev.by === 'yo') Banner.show(v === 'buenas' ? 'Son buenas' : v === 'paso' ? 'Pasás' : `${v}`, v === 'paso' ? 'Ya gana tu compañero' : 'Tus tantos', { resp: true, ms: 1800 });
+        else { this.say(ev.by, txt, 3000); if (v !== 'paso') this.speak(ev.by, v === 'buenas' ? txt : ev.first ? `Tengo ${NUM_SAY(v)}` : `${NUM_SAY(v)} son mejores`, v === 'buenas' ? 'buenas' : null); }
+      } else if (ev.type === 'envido') {
+        History.envido(ev.winner);
+        if (ev.refused) { Anotador.sync(game.scores); continue; }
+        setTimeout(() => { Banner.show(ev.winner === 'yo' ? '¡Envido de ustedes!' : 'Envido de ellos', `+${ev.points} · lo mejor: ${ev.best.yo >= 0 ? ev.best.yo : '—'} contra ${ev.best.rival >= 0 ? ev.best.rival : '—'}`, { resp: true, ms: 2800 }); Anotador.sync(game.scores); }, 1100);
+      } else if (ev.type === 'handEnd') this.handEnd(ev);
+    }
+  },
+  handEnd(ev) {
+    clearTimeout(Director.botTimer);
+    const why = { bazas: '', 'no quiero': ' · no quisieron', mazo: ' · al mazo', tiempo: ' · se acabó el tiempo' }[ev.reason] ?? '';
+    History.hand(ev);
+    setTimeout(() => {
+      Banner.show(ev.winner === 'yo' ? `+${ev.points} para ustedes` : `+${ev.points} para ellos`, `Mano terminada${why}`, { resp: true, ms: 2600 });
+      Anotador.sync(game.scores);
+      const s = ev.winner === 'yo' ? 'frente' : Math.random() < 0.5 ? 'der' : 'izq', f = ev.winner === 'yo' ? '¡Bien ahí, socio!' : frase('ganaMano');
+      this.say(s, f, 2600);
+    }, 700);
+    if (machine.state === STATES.AGARRE || machine.state === STATES.ARRASTRE) machine.reset();
+    this.nextTimer = setTimeout(() => { Rig.gather(); this.nextTimer = setTimeout(() => (game.over ? this.gameOver() : this.startHand()), 1300); }, 3400);
+  },
+  gameOver() {
+    Turn.sync();
+    if (this.overShown === game) return; this.overShown = game;
+    History.endGame(game.over, game.scores);
+    $('finalTitle').textContent = game.over === 'yo' ? '¡Ganaron ustedes!' : 'Ganaron ellos';
+    $('finalScore').textContent = `${game.scores.yo} a ${game.scores.rival}`;
+    $('finalStats').innerHTML = History.summary();
+    $('newGameBtn').style.display = '';
+    $('final').classList.add('show');
+  },
+};
+
+// Cartas que justifican unos tantos (las dos del mismo palo, o la más alta)
+function envidoCards(cards) {
+  const v = (c) => (c.value >= 10 ? 0 : c.value); let best = [cards.slice().sort((a, b) => v(b) - v(a))[0]], bv = v(best[0]);
+  for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) if (cards[i].suit === cards[j].suit && 20 + v(cards[i]) + v(cards[j]) > bv) { bv = 20 + v(cards[i]) + v(cards[j]); best = [cards[i], cards[j]]; }
+  return best;
+}
+// Panel oculto de diagnóstico de la IA (Shift + D). Muestra lo que calculó la compu, nunca tus cartas.
+const IADiag = {
+  open: false, timer: 0,
+  toggle() { this.open = !this.open; $('iaDiag').classList.toggle('open', this.open); clearInterval(this.timer); if (this.open) { this.render(); this.timer = setInterval(() => this.render(), 600); } },
+  render() {
+    const d = IA.last, pc = (x) => (x == null ? '—' : `${Math.round(x * 100)}%`), m = Perfil.model.resumen(), ag = Bot.agent;
+    let h = `<h4>Compu</h4><table><tr><td>Nivel</td><td>${IA.LEVELS[Bot.level]?.nombre || Bot.level}</td></tr><tr><td>Personalidad</td><td>${ag ? IA.PERS[ag.persKey].nombre : '—'}</td></tr>`
+      + `<tr><td>Agresividad</td><td>${ag ? ag.P.agr.toFixed(2) : '—'}</td></tr><tr><td>Faroles</td><td>${ag ? ag.P.bluff.toFixed(2) : '—'}</td></tr></table>`;
+    if (Mesa4.on) h += '<p>De a 4 las compus usan su propio motor (con señas entre compañeros).</p>';
+    if (d) {
+      h += `<h4>Última decisión · ${d.tipo}</h4><table><tr><td>Gana el reparto</td><td>${pc(d.pReparto)}</td></tr><tr><td>Gana el envido</td><td>${pc(d.pEnvido)}</td></tr>`
+        + `<tr><td>Manos rivales posibles</td><td>${d.combinaciones ?? '—'}</td></tr><tr><td>Riesgo</td><td>${pc(d.riesgo)}</td></tr></table>`
+        + `<h4>Opciones (en puntos equivalentes)</h4><table>${d.opciones.map((o) => `<tr class="${o.accion === d.elegida ? 'pick' : ''}"><td>${o.accion ?? 'nada'}</td><td>${o.valor}</td><td>${o.pRechazo != null ? `rechazo ${pc(o.pRechazo)}` : ''}</td><td>${o.pGanaSiQuiere != null ? `gana si quiere ${pc(o.pGanaSiQuiere)}` : ''}</td></tr>`).join('')}</table>`
+        + `<p>Elegida: <b>${d.elegida ?? 'nada'}</b> · ${d.motivo}${d.farol ? ' · <span class="farol">FAROL</span>' : ''}</p>`;
+    } else h += '<p>Todavía no decidió nada.</p>';
+    h += `<h4>Lo que sabe de vos (${m.manos} manos)</h4><table>${[['Canta envido', m.cantaEnvido], ['Canta truco', m.cantaTruco], ['Quiere el truco', m.quiereTruco], ['Quiere el envido', m.quiereEnvido],
+      ['Faroles de truco comprobados', m.mentiraTruco], ['Faroles de envido comprobados', m.mentiraEnvido], ['Se va al mazo', m.abandona], ['Sale con carta fuerte', m.primeraFuerte],
+      ['Quiere bajo presión (retruco/vale 4)', m.presion], ['Cantos yendo ganando', m.cantosGanando], ['Cantos yendo perdiendo', m.cantosPerdiendo]].map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</table>`;
+    $('iaDiagBody').innerHTML = h;
+  },
+};
+// En el celular: avisar que se juega en una compu (con la opción de probar igual con el dedo)
+if (window.matchMedia('(pointer: coarse) and (max-width: 820px)').matches && !window.__TRUCO_TEST__) {
+  $('phoneLink').value = location.href; $('phoneNote').classList.add('show');
+  $('phoneCopy').onclick = async () => { try { await navigator.clipboard.writeText(location.href); $('phoneCopy').textContent = '¡Copiado!'; } catch { $('phoneLink').select(); } };
+  $('phoneAnyway').onclick = () => $('phoneNote').classList.remove('show');
+}
 Options.init();
 const rivalPortrait = (() => { const u = Material.url('ilustraciones', 'rival'); if (!u) return null; const im = new Image(); im.src = u; return im; })();
 
@@ -3685,7 +4892,7 @@ let lastT = performance.now(), uiT = 0;
 function frame(now) {
   const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
   for (const s of Rig.update(dt)) if (s.type === 'land') Sound.land(s.intensity);
-  Mouse.tick(); Shuffle.update(dt); Turn.update(dt); Coach.update(dt); Anotador.update(dt); View.update(dt); drawRemote(now); Net.tick(now);
+  Mouse.tick(); Shuffle.update(dt); Turn.update(dt); Coach.update(dt); Mesa4.tick(); Anotador.update(dt); View.update(dt); drawRemote(now); Net.tick(now);
   syncHoldHand(dt); syncTips(dt);
   renderer.render(scene, camera);
   if (now - uiT > 80) { uiT = now; UI.tick(); }
@@ -3693,7 +4900,7 @@ function frame(now) {
 renderer.setAnimationLoop(frame);
 
 // Gancho para pruebas automatizadas (inyecta cuadros de manos sintéticas).
-window.__truco = { begin, deckState, Coach, Rig, Net, Practice, Recorder, Shuffle, History, Options, Material, Lobby, scene, camera, screenOf: (id) => { const c = rig.cards.find((k) => k.id === id) || rig.rival.find((k) => k.id === id); const v = c.root.position.clone().project(camera), r = renderer.domElement.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; },
+window.__truco = { IA, IADiag, Bot, begin, deckState, Coach, Rig, Mesa4, Perfil, get game4() { return game; }, Net, Practice, Recorder, Shuffle, History, Options, Material, Lobby, scene, camera, screenOf: (id) => { const c = rig.cards.find((k) => k.id === id) || rig.rival.find((k) => k.id === id); const v = c.root.position.clone().project(camera), r = renderer.domElement.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; },
   Mouse, pusher, renderCantos, RivalCard, View, Talk, Director, game, Bot, Calib, Anotador, Voice, Turn, Controller, machine, rig, runtime, settings, toggleDebug, intro: () => { $('intro').classList.add('hidden'); UI.started = true; Director.start(); },
   drawRival: (img, lm) => { drawRivalFrame(img, lm, 16 / 9, rig.cards.filter((c) => c.mode === 'mano').length); } };
 </script>

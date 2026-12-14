@@ -7,7 +7,8 @@ Truco argentino que se juega con las manos frente a la webcam: con una mano sost
 Funciona en Chrome o Edge, en computadora. Pide permiso para usar la cámara y el micrófono. La imagen de la cámara se procesa en tu computadora y no se sube a ningún lado.
 
 ## Modos
-- **Contra la computadora:** con tres niveles (fácil, normal y difícil). A veces miente.
+- **Contra la computadora:** cinco niveles (principiante a maestro) y seis estilos (conservador, mentiroso, calculador, agresivo, impredecible y adaptativo). Calcula probabilidades, miente cuando le conviene y va aprendiendo cómo jugás. Nunca ve tus cartas. Panel de diagnóstico con Shift + D.
+- **De a 4 con la compu:** vos y tu compañero contra dos computadoras, con señas.
 - **Con un amigo:** creás una sala y le mandás el link. Cada uno juega desde su computadora y se ven y se escuchan. Las cartas de cada uno quedan en su navegador.
 - **Practicar:** tus cartas y la mesa, sin rival ni reloj, para aprender el gesto.
 - **Sin cámara:** también se puede jugar arrastrando las cartas con el mouse o con el dedo.
@@ -17,13 +18,16 @@ Funciona en Chrome o Edge, en computadora. Pide permiso para usar la cámara y e
 2. Tocá **Copiar** y mandale el link de la sala (…/truco/?sala=K7Q2).
 3. Tu amigo lo abre en Chrome y toca **Unirme a la partida**. Cuando se conecta, empieza.
 
-Si no se conectan: algunas redes de oficina o de celular bloquean las conexiones directas, así que conviene probar con el wifi de casa. Con auriculares, el micrófono no toma los cantos del otro por los parlantes.
+Si no se conectan: algunas redes de oficina o de celular bloquean las conexiones directas. El juego prueba entonces un servidor de respaldo público; si igual no anda, conviene probar con el wifi de casa. Con auriculares, el micrófono no toma los cantos del otro por los parlantes.
 
 ## Proyecto
 - `index.html`: el juego completo en un solo archivo (trae la mesa y las cartas adentro).
 - `desarrollo/`: el código por partes.
   - `core.js`: el gesto y la voz.
-  - `engine.js`: las reglas y el rival.
+  - `engine.js`: las reglas de a 2.
+  - `ia.js`: la inteligencia de la compu (probabilidades, apuestas, faroles, perfil del jugador).
+  - `engine4.js` y `mesa4.js`: la mesa de a 4.
+  - `sim.cjs`: simulador sin interfaz para enfrentar compus (`node desarrollo/sim.cjs 1000 30 experto:calculador avanzado`).
   - `app.module.js`: la escena 3D y la partida.
   - `net.js`: el multijugador.
   - `extras.js`: práctica, grabación, opciones e historial.

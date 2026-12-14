@@ -38,6 +38,7 @@ Material.applyIllustrations();
 /* ---- Opciones de partida (en el inicio) ---------------------------------------- */
 const Options = {
   init() {
+    settings.dificultad = IA.levelOf(settings.dificultad);   // los niveles viejos (fácil/normal/difícil) pasan a los nuevos
     for (const seg of document.querySelectorAll('#opts .seg')) {
       seg.onclick = (e) => {
         const b = e.target.closest('button'); if (!b) return;
@@ -51,7 +52,8 @@ const Options = {
   render() {
     for (const seg of document.querySelectorAll('#opts .seg'))
       for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', String(settings[seg.dataset.k]) === b.dataset.v);
-    $('rivalName').innerHTML = Net.role ? `Tu amigo · <small>en línea</small>` : `Computadora · <small>${settings.dificultad || 'normal'}</small>`;
+    if (typeof INVITE !== 'undefined' && !INVITE) $('startLabel').textContent = +settings.jugadores === 4 ? 'De a 4 con la compu' : 'Contra la computadora';
+    $('rivalName').innerHTML = Net.role ? `Tu amigo · <small>en línea</small>` : `Computadora · <small>${(IA.LEVELS[IA.levelOf(settings.dificultad)]?.nombre || '').toLowerCase()}</small>`;
     $('historyLine').innerHTML = History.summary(true);
   },
 };
@@ -94,7 +96,7 @@ const Shuffle = {
   // reparte desde ahí y al final deja el mazo a su derecha. done: se llama cuando hay que repartir
   play(cutter, done, dealer = OTHER[cutter]) {
     this.ensure(); this.slide = null;
-    const to = DECK_FRONT[dealer], far = Math.hypot(deckState.x - to.x, deckState.z - to.z) > 0.005;
+    const to = (Mesa4.on ? DECK_FRONT4 : DECK_FRONT)[dealer], far = Math.hypot(deckState.x - to.x, deckState.z - to.z) > 0.005;
     const move = far ? { from: { x: deckState.x, z: deckState.z, yaw: deckState.yaw }, to, t: 0 } : null;
     deckState.dealer = dealer;
     const tops = deckMesh.userData.tops; tops.forEach((t) => (t.visible = false));
@@ -120,7 +122,7 @@ const Shuffle = {
   update(dt) {
     const sl = this.slide;
     if (sl) {                                          // esperar a que salga la última carta y dejar el mazo a la derecha
-      if (!sl.move) { if (this.dealingOut()) return; sl.move = { from: { x: deckState.x, z: deckState.z, yaw: deckState.yaw }, to: DECK_SPOT[sl.dealer] }; sl.t = 0; }
+      if (!sl.move) { if (this.dealingOut()) return; sl.move = { from: { x: deckState.x, z: deckState.z, yaw: deckState.yaw }, to: (Mesa4.on ? DECK_SPOT4 : DECK_SPOT)[sl.dealer] }; sl.t = 0; }
       sl.t += dt; if (this.glide(sl.move, sl.t, 0.75)) this.slide = null;
       return;
     }
@@ -137,9 +139,10 @@ const Shuffle = {
     } else if (a.phase === 'espera') {                // esperás para cortar vos; si no, corta solo
       if (a.t > 2.6) { a.phase = 'corte'; a.t = 0; }
     } else if (a.phase === 'corte') {                 // el pie levanta la mitad de arriba, la apoya al lado y se completa
-      const flip = Math.cos(deckState.yaw) < 0 ? -1 : 1, dir = (a.cutter === 'yo' ? 1 : -1) * flip, s = clamp(a.t / 0.9, 0, 1);   // hacia el que corta
+      // la mitad de arriba va hacia el que corta (pasada al sistema del mazo, que está girado)
+      const sp = SEAT_POS[a.cutter] || SEAT_POS.rival, w = new V3(sp.x - deckState.x, 0, sp.z - deckState.z).normalize().applyAxisAngle(AY, -deckState.yaw), s = clamp(a.t / 0.9, 0, 1);
       const out = s < 0.45 ? easeInOutCubic(s / 0.45) : s < 0.6 ? 1 : 1 - easeInOutCubic((s - 0.6) / 0.4);
-      P.position.set(-out * 0.05, H * 0.55 + Math.sin(Math.min(1, s * 2.2) * Math.PI) * 0.02, dir * out * 0.075); P.rotation.z = -out * 0.1;
+      P.position.set(w.x * out * 0.075, H * 0.55 + Math.sin(Math.min(1, s * 2.2) * Math.PI) * 0.02, w.z * out * 0.075); P.rotation.z = -out * 0.1;
       if (s >= 1) {
         P.visible = false; deckMesh.userData.block.scale.z = 1; deckMesh.userData.tops.forEach((t) => (t.visible = true));
         const fn = a.done, dealer = deckState.dealer; this.anim = null; if (a.cutter === 'rival' && !Net.role) RivalCard.set('Cortó el mazo', false, 1200);
