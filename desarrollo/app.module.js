@@ -746,9 +746,19 @@ const Controller = {
       const byLabel = hands[0].label === settings.holderLabel ? 0 : 1;
       if (roles.holder !== byLabel) {
         runtime.roleConflict = (runtime.roleConflict || 0) + 1;
-        if (runtime.roleConflict >= 10 && !busy()) { roles = { holder: byLabel, player: 1 - byLabel }; runtime.holderPalm = hands[byLabel].palm; runtime.playerAnchorRaw = hands[1 - byLabel].anchor; runtime.roleConflict = 0; }
+        if (runtime.roleConflict >= 10 && !busy()) { roles = { holder: byLabel, player: 1 - byLabel }; runtime.holderPalm = hands[byLabel].palm; runtime.playerAnchorRaw = hands[1 - byLabel].anchor; runtime.roleConflict = 0;
+          machine.reset(); machine.enter(t, hands[1 - byLabel].pinchRatio); }
       } else runtime.roleConflict = 0;
     } else runtime.roleConflict = 0;
+    // Con las manos cerca (al agarrar del abanico) la cámara a veces confunde cuál es cuál por un instante. Si la "que juega"
+    // salta de lugar pero la otra está justo donde estaba, se sigue a la correcta (y la que sostiene vuelve a ser la otra).
+    {
+      const prev = runtime.playerAnchorRaw, jd = settings.jumpDist ?? 0.12;
+      if (prev && hands.length === 2 && roles.player >= 0 && t - runtime.lastSeen < 300) {
+        const o = 1 - roles.player, dP = Math.hypot(hands[roles.player].anchor.u - prev.u, hands[roles.player].anchor.v - prev.v), dO = Math.hypot(hands[o].anchor.u - prev.u, hands[o].anchor.v - prev.v);
+        if (dP > jd && dO < jd && dO < dP) { roles = { holder: roles.player, player: o }; (runtime.swapFixes ||= []).push(t); }
+      }
+    }
     runtime.hands = hands; runtime.roles = roles; runtime.handsCount = hands.length;
     // si todavía no sabemos cuál es la mano que sostiene (sin calibrar), se aprende la primera vez que se ven las dos bien
     // Sin calibrar todavía: se aprende cuál es (izquierda/derecha del detector) la mano que sostiene, por votos,
@@ -763,8 +773,19 @@ const Controller = {
     filt.u.minCutoff = filt.v.minCutoff = settings.filterMinCutoff; filt.u.beta = filt.v.beta = settings.filterBeta;
 
     // 1) Mano que sostiene → abanico
-    const holder = hands[roles.holder];
+    let holder = hands[roles.holder];
+    // Si la mano que sostiene se está yendo por abajo (la muñeca ya salió de cuadro), las cartas se apoyan en la mesa
+    // en vez de seguirla hasta el borde, donde quedan cortadas y cualquier movimiento brusco puede tirar una.
     if (holder) {
+      const out = holder.lm[0].y > (settings.holderOutWrist ?? 1.04);
+      if (out) { runtime.holderOutSince ??= t; } else if (holder.lm[0].y < (settings.holderOutWrist ?? 1.04) - 0.04) runtime.holderOutSince = null;
+      if (runtime.holderOutSince != null && t - runtime.holderOutSince > 150) holder = null;
+    } else runtime.holderOutSince = null;
+    if (holder) {
+      // si la "mano que sostiene" salta de lugar de un cuadro a otro, la cámara la confundió con la otra: se reinicia el empujón
+      const hp = runtime.holderPalmPrev;
+      if (!hp || t - runtime.lastHolderSeen > 300 || Math.hypot(holder.palm.u - hp.u, holder.palm.v - hp.v) > 0.08) { runtime.holderStableSince = t; pusher.reset(); }
+      runtime.holderPalmPrev = holder.palm;
       runtime.lastHolderSeen = t; runtime.lastHolderWall = performance.now(); runtime.holderLm = holder.lm; runtime.holderPalm = holder.palm;
       {
         const p = cameraToPlane(filt.pu.filter(holder.palm.u, t), filt.pv.filter(holder.palm.v, t), settings);
@@ -772,14 +793,15 @@ const Controller = {
         if (!rig.fan.visible) { rig.fan.pivot = { x: rig.fan.target.x, z: rig.fan.target.z }; rig.fan.roll = rig.fan.target.roll; }
         // Última carta: la mano que la sostiene la puede tirar empujando hacia la mesa
         const inHand = rig.cards.filter((c) => c.mode === 'mano');
-        if (settings.lastCardPush && rig.fan.visible && t - (rig.fan.shownAt ?? -1e9) > 900 && inHand.length === 1 && !busy() && !Mouse.dragging && !Director.paused && game.canPlay('yo') && !Director.rivalBusy) {
+        // (solo con la mano ya asentada: las cartas en la mano hace 2 s y la misma mano hace 1 s; levantarla no es empujar)
+        if (settings.lastCardPush && rig.fan.visible && t - (rig.fan.shownAt ?? -1e9) > 2000 && t - (runtime.holderStableSince ?? t) > 1000 && inHand.length === 1 && !busy() && !Mouse.dragging && !Director.paused && game.canPlay('yo') && !Director.rivalBusy) {
           if (!UI.lastCardHinted) { UI.lastCardHinted = true; setTimeout(() => { if (rig.cards.filter((c) => c.mode === 'mano').length === 1) UI.hint('Te queda una: empujá esa mano hacia la mesa para tirarla.', 4500); }, 700); }
           const push = pusher.update(t, p, holder.scaleLog);
           if (push) { Sound.pick(); Director.tryPlay(inHand[0].id, { x: push.vx, z: push.vz }, 'lanzamiento'); machine.lastDecision = `Última carta tirada con la mano que sostiene (${push.forward.toFixed(2)} m/s)`; }
         } else pusher.reset();
       }
       if (!rig.fan.visible) { rig.fan.visible = true; rig.fan.shownAt = t - (rig.fan.hiddenAt != null && t - rig.fan.hiddenAt < 800 ? 1e6 : 0); Rig.pickUp(); }   // las levantaste de la mesa
-    } else if (t - runtime.lastHolderSeen > Math.max(settings.lostGraceMs, 450)) {
+    } else if (t - runtime.lastHolderSeen > Math.max(settings.lostGraceMs, 450) || (runtime.holderOutSince != null && t - runtime.holderOutSince > 150)) {
       runtime.holderLm = null; pusher.reset();
       if (rig.fan.visible && !Mouse.active()) { rig.fan.visible = false; rig.fan.hiddenAt = t; if (!busy()) Rig.putDown(); }
       filt.pu.reset(); filt.pv.reset(); filt.roll.reset();
@@ -789,9 +811,21 @@ const Controller = {
     const player = hands[roles.player];
     let input = { t, present: false };
     if (player) {
+      // ¿Es otra mano? (la cámara cambió cuál es cuál, típico al subir o bajar con las manos cortadas en el borde)
+      const prev = runtime.playerAnchorRaw;
+      let jumped = false;
+      if (settings.jumpReenter !== false && prev && t - runtime.lastSeen < 300 && Math.hypot(player.anchor.u - prev.u, player.anchor.v - prev.v) > (settings.jumpDist ?? 0.12)) {
+        (runtime.jumps ||= []).push({ t, d: +Math.hypot(player.anchor.u - prev.u, player.anchor.v - prev.v).toFixed(3), n: hands.length, busy: busy(), r: +player.pinchRatio.toFixed(2) });
+        for (const k of ['u', 'v', 'tu', 'tv', 'iu', 'iv']) filt[k].reset();
+        jumped = true;
+      }
       const au = filt.u.filter(player.anchor.u, t), av = filt.v.filter(player.anchor.v, t);
       const pos = cameraToPlane(au, av, settings);
       input = { t, present: true, pos, pinchRatio: player.pinchRatio, scaleLog: player.scaleLog };
+      if (jumped) {
+        if (busy()) { machine.rebase(t, pos, player.scaleLog); machine.lastDecision = 'Saltó el punto de la mano: se re-ancla el gesto'; }
+        else { machine.reset(); machine.enter(t, player.pinchRatio); }
+      }
       runtime.tips = {
         thumb: cameraToPlane(filt.tu.filter(player.thumb.u, t), filt.tv.filter(player.thumb.v, t), settings),
         index: cameraToPlane(filt.iu.filter(player.index.u, t), filt.iv.filter(player.index.v, t), settings),

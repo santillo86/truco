@@ -44,7 +44,7 @@ const DEFAULT_SETTINGS = {
   calibrated: false,
   rivalVoice: true,
   voiceAuto: true, jugadores: 2,
-  entryGuardMs: 450, entrySpeed: 0.45, entryPinchBlock: true, fanGuardMs: 500,   // al levantar la mano: espera a que se acomode antes de poder agarrar (no se tiran cartas solas)
+  entryGuardMs: 450, entrySpeed: 0.45, entryPinchBlock: true, fanGuardMs: 500, dwellMaxSpeed: 0.22, holderOutWrist: 1.04,   // al levantar la mano: espera a que se acomode antes de poder agarrar (no se tiran cartas solas)
   target: 30,             // partida a 15 o a 30
   dificultad: 'avanzado',   // rival: principiante, intermedio, avanzado, experto o maestro
   personalidad: 'al azar', frases: true,
@@ -265,7 +265,22 @@ function frameWindow(samples, base) {
 const STATES = { LIBRE: 'LIBRE', SELECCION: 'SELECCIÓN', AGARRE: 'AGARRE', ARRASTRE: 'ARRASTRE', LANZAMIENTO: 'LANZAMIENTO', CANCELACION: 'CANCELACIÓN' };
 
 class GestureMachine {
-  constructor(settings) { this.s = settings; this.presentSince = null; this.reset(); }
+  constructor(settings) { this.s = settings; this.presentSince = null; this.entryLatch = false; this.reset(); }
+  // Una mano "nueva" (entró a cuadro, o la cámara cambió cuál es cuál): hay que acomodarse y, si vino con los
+  // dedos juntos, abrirlos una vez antes de poder agarrar.
+  // El punto de la mano saltó (glitch de la cámara) mientras llevás una carta: se re-ancla el gesto ahí, para que
+  // el salto no cuente como tirar; el próximo movimiento real sí cuenta.
+  rebase(t, pos, scaleLog) {
+    this.hist = [];
+    if (this.state === STATES.AGARRE || this.state === STATES.ARRASTRE) {
+      this.grabPos = { ...pos }; this.grabL = scaleLog ?? 0; this.aheadMax = 0; this.aheadMaxT = t; this.aBack = null; this.aPeak = 0; this.releaseOnset = null;
+    }
+  }
+  enter(t, pinchRatio) {
+    this.presentSince = t;
+    this.entryLatch = this.s.entryPinchBlock !== false && pinchRatio < this.s.pinchOn;
+    if (this.entryLatch) this.blockRegrab = true;
+  }
   reset() {   // (no toca presentSince: reiniciar el estado del gesto no significa que la mano haya vuelto a entrar)
     this.state = STATES.LIBRE; this.hoverId = null; this.heldId = null;
     this.pinched = false; this.onCount = 0; this.offCount = 0;
@@ -330,10 +345,7 @@ class GestureMachine {
       if ((this.state === STATES.LANZAMIENTO || this.state === STATES.CANCELACION) && t >= this.cooldownUntil) this.state = STATES.LIBRE;
       return ev;
     }
-    if (this.presentSince === null || (this.lostSince !== null && t - this.lostSince > 600)) {   // una pérdida breve no cuenta como volver a entrar
-      this.presentSince = t;
-      if (s.entryPinchBlock !== false && input.pinchRatio < s.pinchOn) this.blockRegrab = true;   // entró con los dedos juntos: hay que abrirlos antes de agarrar
-    }
+    if (this.presentSince === null || (this.lostSince !== null && t - this.lostSince > 600)) this.enter(t, input.pinchRatio);   // una pérdida breve no cuenta como volver a entrar
     this.lostSince = null;
 
     // 1) Pellizco con histéresis + confirmación por cuadros
@@ -359,7 +371,8 @@ class GestureMachine {
     while (this.history.length > 3 && this.history[0].t < t - 600) this.history.shift();
     this.lastPos = input.pos; this.lastL = input.scaleLog;
     this.velocity = this.effVelocity(t);
-    if (!this.pinched) { this.latchedEmpty = false; this.blockRegrab = false; }   // al abrir los dedos se puede volver a agarrar
+    if (!this.pinched && !this.entryLatch) { this.latchedEmpty = false; this.blockRegrab = false; }   // al abrir los dedos se puede volver a agarrar
+    if (this.entryLatch && r > s.pinchOff) { this.entryLatch = false; this.blockRegrab = false; }   // entró con los dedos juntos: se libera al abrirlos de verdad
 
     // 3) Estados
     switch (this.state) {
@@ -378,14 +391,16 @@ class GestureMachine {
         }
         const hit = query.hitTest(input.pos, s.hoverMargin, null);
         if (hit) { this.hoverId = hit; this.hoverPos = { ...input.pos }; this.hoverSince = t; this.state = STATES.SELECCION; ev.push({ type: 'hover', cardId: hit }); }
-        else this.blockRegrab = false;   // salió del abanico: la próxima vez que llegue con los dedos juntos, agarra
+        else if (!this.entryLatch) this.blockRegrab = false;   // salió del abanico: la próxima vez que llegue con los dedos juntos, agarra (salvo que haya entrado así a cuadro)
         break;
       }
       case STATES.SELECCION: {
         if (pinchStarted && !this.settled(t)) { this.blockRegrab = true; break; }
         if (pinchStarted) { this.startGrab(t, input, ev); break; }
         // mucha gente se acerca con los dedos ya juntos: quedarse un momento sobre la carta también la agarra
-        if (this.pinched && !this.blockRegrab && this.settled(t) && t - this.hoverSince >= s.grabDwellMs) { this.startGrab(t, input, ev); break; }
+        // (solo si la mano está casi quieta sobre la carta: una mano que pasa de largo, por ejemplo al subir, no agarra)
+        if (this.pinched && !this.blockRegrab && !this.entryLatch && this.settled(t) && t - this.hoverSince >= s.grabDwellMs
+            && Math.hypot(this.velocity.vx, this.velocity.vz) < (s.dwellMaxSpeed ?? 0.22)) { this.startGrab(t, input, ev); break; }
         const hit = query.hitTest(input.pos, s.hoverMargin + s.stickyMargin, this.hoverId);
         if (hit === this.hoverId) this.hoverPos = { ...input.pos };   // último punto que estuvo sobre la carta
         if (hit !== this.hoverId) {
@@ -482,7 +497,7 @@ class PushDetector {
     const v = velocityOver(this.hist, t, frameWindow(this.hist, 120)); if (!v) return null;
     // solo se arma cuando la mano estuvo quieta un momento (levantar la mano desde abajo no es empujar)
     if (!this.armed) {
-      if (Math.hypot(v.vx, v.vz) < 0.15) { if (this.stillSince === null) this.stillSince = t; if (t - this.stillSince >= 450) this.armed = true; }
+      if (Math.hypot(v.vx, v.vz) < (s.pushStillSpeed ?? 0.22)) { if (this.stillSince === null) this.stillSince = t; if (t - this.stillSince >= (s.pushStillMs ?? 400)) this.armed = true; }
       else this.stillSince = null;
       return null;
     }

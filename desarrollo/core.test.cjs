@@ -391,3 +391,32 @@ test('última carta: levantar la mano que la sostiene (subida) no cuenta como em
   for (let i = 0; i < 25; i++) { t += 33; fired = fired || pd.update(t, { x: 0, z: 0.35 - 0.014 * i }, Math.log(0.1)); }   // sube sin pausa
   assert.equal(fired, null);
 });
+
+test('mano que entra con los dedos juntos: aunque salga del abanico y vuelva, no agarra hasta abrirlos', () => {
+  const { m, q } = setup({ entryGuardMs: 0, entrySpeed: 99 });
+  let r = run(m, q, Array.from({ length: 25 }, () => ({ present: false })));
+  // entra cerrada lejos de las cartas, después se queda quieta sobre una carta con los dedos juntos
+  r = run(m, q, [...hold({ x: 0.2, z: -0.2 }, 0.15, 6), ...hold({ x: 0.005, z: 0.28 }, 0.15, 25)], r.t);
+  assert.ok(!r.evs.some((e) => e.type === 'grab'), 'no debe agarrar sola');
+  r = run(m, q, [...hold({ x: 0.005, z: 0.28 }, 0.8, 4), ...hold({ x: 0.005, z: 0.28 }, 0.15, 6)], r.t);   // abre y cierra: ahora sí
+  assert.ok(r.evs.some((e) => e.type === 'grab'), m.lastDecision);
+});
+
+test('agarre por espera: solo con la mano casi quieta sobre la carta', () => {
+  const { m, q } = setup({});
+  m.enter(-1e5, 0.8);   // ya estaba en cuadro, con los dedos abiertos
+  // ya con los dedos juntos lejos de las cartas, pasa rápido por encima de la carta: no agarra
+  let r = run(m, q, hold({ x: 0.2, z: -0.2 }, 0.15, 6));
+  r = run(m, q, [...line({ x: 0.2, z: -0.2 }, { x: 0.005, z: 0.45 }, 0.15, 6), ...line({ x: 0.005, z: 0.45 }, { x: 0.005, z: 0.1 }, 0.15, 8)], r.t);
+  assert.ok(!r.evs.some((e) => e.type === 'grab'));
+});
+
+test('si el punto de la mano salta mientras llevás una carta, el salto no cuenta como tirar', () => {
+  const { m, q } = setup({});
+  let r = run(m, q, [...hold({ x: 0.005, z: 0.28 }, 0.8, 4), ...hold({ x: 0.005, z: 0.28 }, 0.15, 6)]);
+  assert.ok(r.evs.some((e) => e.type === 'grab'));
+  // glitch: el punto salta 12 cm hacia la mesa, el gesto se re-ancla ahí, y la mano se queda quieta
+  m.rebase(r.t + 33, { x: 0.005, z: 0.16 }, 0);
+  r = run(m, q, hold({ x: 0.005, z: 0.16 }, 0.15, 20), r.t);
+  assert.ok(!r.evs.some((e) => e.type === 'throw'), JSON.stringify(r.evs.map((e) => e.type)));
+});
