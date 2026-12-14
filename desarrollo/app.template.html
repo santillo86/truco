@@ -463,11 +463,13 @@
   body.phone #cantoBanner.big b { font-size: clamp(42px, 13vw, 64px); }
   body.phone #hint { bottom: calc(var(--ph-ctl) + 8px) !important; max-width: calc(100% - 24px); font-size: 13.5px !important; text-align: center; white-space: normal; z-index: 7; }
 
-  /* abajo, sobre el paño: qué te toca (o quiero / no quiero, o tus tantos), los cantos y tus cartas */
+  /* abajo, sobre el paño: qué te toca (o quiero / no quiero, o tus tantos), tus cartas y los cantos */
   #phoneCtl { display: none; }
   body.phone.started #phoneCtl { display: flex; flex-direction: column; gap: 6px; position: fixed; z-index: 5; left: 0; right: 0; bottom: 0;
     padding: 0 10px max(8px, env(safe-area-inset-bottom)); pointer-events: none; }
   #phoneCtl > * { pointer-events: auto; }
+  /* de arriba hacia abajo: qué te toca, tus cartas y, abajo de todo, los cantos */
+  #phoneStatus { order: 1; } #phoneHand { order: 2; margin-bottom: 6px; } #phoneCantos { order: 3; }   /* el margen: las cartas de los costados van giradas y bajan un poco */
   #phoneStatus { position: relative; height: 40px; display: flex; }
   #phoneStatus > div { display: none; flex: 1; align-items: center; gap: 8px; min-width: 0; }
   #phoneStatus.m-turn .turn, #phoneStatus.m-answer .answer, #phoneStatus.m-tantos .tantos { display: flex; }

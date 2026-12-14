@@ -1,7 +1,7 @@
 /* ==========================================================================
    MODO CELULAR — la misma página, cuando se abre desde un teléfono (o con ?celular en el link).
    Sin gestos: la mesa ocupa toda la pantalla; arriba, el lugar del rival (su cámara o la compu);
-   abajo, sobre el paño, tus 3 cartas (se tiran tocándolas), los cantos y qué te toca.
+   abajo, sobre el paño, qué te toca, tus 3 cartas (se tiran tocándolas) y los cantos.
    La cámara es solo para verse con tu amigo y el micrófono sirve para hablar y para cantar en voz alta.
    ========================================================================== */
 const PAUSE_SVG = '<svg viewBox="0 0 10 10"><rect x="1.6" y="0.8" width="2.2" height="8.4" rx="0.8"/><rect x="6.2" y="0.8" width="2.2" height="8.4" rx="0.8"/></svg>';

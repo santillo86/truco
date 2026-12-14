@@ -107,7 +107,7 @@ const View = {
     const four = PHONE_MODE.four, st = PHONE_MODE.st || 0, sb = PHONE_MODE.sb || 0, RIM = 0.497;   // RIM: donde empieza la madera, en la foto de la mesa
     // tus cartas: lo más grandes que se pueda sin comerse la mesa
     const card = Math.round(Math.max(96, Math.min(178, vh * 0.215, (vw - 36) / 3 / 0.6455)));
-    const ctl = Math.max(8, sb) + card + 10 + 6 + 40 + 6 + 40;        // tus cartas + cantos + qué te toca
+    const ctl = Math.max(8, sb) + card + 10 + 6 + 6 + 40 + 6 + 40;    // qué te toca + tus cartas + cantos
     const bottom = vh - ctl - 8;                                       // hasta acá llega la zona de juego
     const proj = (pts) => {
       let x0 = 1, x1 = 0, y0 = 1, y1 = 0;
