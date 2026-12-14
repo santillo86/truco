@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Truco — Prototipo de interacción con las manos</title>
+<!--
+  TRUCO VIRTUAL CON RECONOCIMIENTO DE MANOS · Etapa 1 (prototipo de interacción)
+  Un solo archivo. Abrilo en Chrome o Edge en una computadora con webcam.
+  Dependencias por CDN: three.js (escena 3D) y MediaPipe Tasks Vision (manos).
+
+  Estructura del código (módulos separados dentro del archivo):
+    1. NÚCLEO DE INTERACCIÓN  → configuración, filtro One Euro, cámara→mesa,
+                                 máquina de estados del gesto, movimiento de cartas.
+                                 Sin DOM ni 3D: es lo que se prueba automáticamente.
+    2. NAIPES                  → ilustraciones propias dibujadas en canvas.
+    (La escena: arriba la cámara del rival; abajo la mesa; tus cartas en abanico en tu mano.)
+    3. SONIDO                  → sonidos de cartas sintetizados con Web Audio.
+    4. ESCENA 3D               → mesa, luces, sombras, video del rival, abanico y mano virtual.
+    5. SEGUIMIENTO DE MANOS    → webcam + MediaPipe Hand Landmarker (hasta dos manos).
+    6. CONTROLADOR             → une seguimiento → gesto → cartas → sonido.
+    7. INTERFAZ                → pantalla de inicio, indicadores, panel de depuración.
+-->
+<script type="importmap">
+{ "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+    "mediapipe": "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0/vision_bundle.mjs"
+} }
+</script>
+<style>
+  :root {
+    --ink: #f3ead9; --ink-dim: rgba(243, 234, 217, 0.62); --ink-faint: rgba(243, 234, 217, 0.38);
+    --panel: rgba(20, 15, 11, 0.78); --line: rgba(243, 234, 217, 0.14); --accent: #e3b45a;
+    --ok: #8fd19e; --warn: #f0a35e;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #0d0a08; color: var(--ink); font-family: var(--sans); overflow: hidden; }
+  #world { position: fixed; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; }
+  #rivalLayer { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  #tableImg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #stage { position: fixed; inset: 0; }
+  #stage canvas { display: block; width: 100%; height: 100%; }
+  .vignette { position: fixed; inset: 0; pointer-events: none;
+    background: radial-gradient(120% 95% at 50% 58%, transparent 52%, rgba(6, 4, 3, 0.55) 100%); }
+
+  /* ---- Pantalla de inicio ---- */
+  button { font: inherit; color: inherit; cursor: pointer; }
+
+  /* ---- Indicadores durante el juego ---- */
+  .hud { position: fixed; z-index: 5; }
+  #hudTop { top: 18px; right: 18px; display: flex; gap: 8px; }
+  .ghost { background: rgba(20, 15, 11, 0.55); border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px;
+    font-size: 13px; color: var(--ink-dim); backdrop-filter: blur(8px); transition: color .2s, border-color .2s; }
+  .ghost:hover, .ghost.on { color: var(--ink); border-color: rgba(243, 234, 217, 0.35); }
+  .ghost kbd { font-family: var(--sans); font-size: 11px; opacity: .6; margin-left: 6px; }
+  #hint { left: 50%; bottom: 30px; transform: translateX(-50%); font-family: var(--serif); font-size: 17px; color: var(--ink-dim);
+    text-align: center; transition: opacity .8s ease; pointer-events: none; max-width: 80vw; text-shadow: 0 1px 12px rgba(0,0,0,.6); }
+  #hint.hidden { opacity: 0; }
+  .hidden-hud .hud { display: none; }
+  /* ---- Turno ---- */
+  /* ---- Cantos ---- */
+  #voiceBtn.on::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #e0614f; margin-right: 7px; vertical-align: 1px; animation: pulse 1.6s infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  #heard { margin: 0 16px 10px; color: var(--ink-dim); font-style: italic; min-height: 18px; }
+  .overlay { position: fixed; inset: 0; z-index: 9; display: grid; place-items: center; background: rgba(13,10,8,.55); opacity: 0; pointer-events: none; transition: opacity .4s; }
+  .overlay.show { opacity: 1; pointer-events: auto; }
+  .overlay .box { text-align: center; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 28px 40px; backdrop-filter: blur(14px); min-width: 360px; }
+  .overlay h2 { font-family: var(--serif); font-weight: 400; font-size: 40px; margin: 0 0 6px; }
+  .overlay p { color: var(--ink-dim); margin: 0 0 20px; font-size: 15px; }
+  #calib { background: transparent; place-items: end center; padding-bottom: 90px; }
+  #calib .box { min-width: 420px; }
+  #calib h2 { font-size: 28px; }
+  #calibTrack { height: 4px; border-radius: 2px; background: rgba(255,255,255,.1); overflow: hidden; margin: 0 0 16px; }
+  #calibBar { height: 100%; width: 0; background: var(--accent); transition: width .1s linear; }
+  #calibSkip { background: none; border: 0; color: var(--ink-faint); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+  .ctl select { grid-column: 1 / -1; background: rgba(255,255,255,.06); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 5px; font: inherit; }
+
+  /* ---- Panel de depuración ---- */
+  #debug { position: fixed; z-index: 6; top: 64px; right: 18px; bottom: 18px; width: 340px; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 14px; backdrop-filter: blur(14px); overflow-y: auto; font-size: 12.5px;
+    transform: translateX(380px); transition: transform .35s cubic-bezier(.2,.8,.2,1); }
+  #debug.open { transform: none; }
+  #debug h2 { font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: var(--ink-faint); font-weight: 600; margin: 18px 16px 8px; }
+  .cam { position: relative; margin: 14px 14px 0; border-radius: 10px; overflow: hidden; background: #000; aspect-ratio: 16 / 9; }
+  .cam video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); opacity: .75; }
+  .cam canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .metrics { display: grid; grid-template-columns: auto 1fr; gap: 5px 12px; margin: 0 16px; }
+  .metrics span:nth-child(odd) { color: var(--ink-faint); }
+  .metrics span:nth-child(even) { font-variant-numeric: tabular-nums; text-align: right; }
+  .bar { position: relative; height: 6px; border-radius: 3px; background: rgba(255,255,255,.08); margin: 8px 16px 2px; }
+  .bar .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: var(--ink-dim); }
+  .bar .mark { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--accent); }
+  .bar .mark.off { background: var(--ok); }
+  .bar-legend { display: flex; justify-content: space-between; margin: 0 16px; color: var(--ink-faint); font-size: 11px; }
+  #decision { margin: 10px 16px 0; padding: 8px 10px; border-radius: 8px; background: rgba(255,255,255,.05); color: var(--ink); min-height: 32px; }
+  .ctl { display: grid; grid-template-columns: 1fr 52px; align-items: center; gap: 2px 10px; margin: 0 16px 9px; }
+  .ctl label { color: var(--ink-dim); }
+  .ctl output { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); }
+  .ctl input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); }
+  .ctl.check { grid-template-columns: 1fr auto; }
+  .row-btns { display: flex; gap: 8px; margin: 6px 16px 18px; flex-wrap: wrap; }
+  .row-btns button { flex: 1; background: rgba(255,255,255,.06); border: 1px solid var(--line); border-radius: 8px; padding: 8px; font-size: 12px; color: var(--ink); }
+  .note { margin: 0 16px 10px; color: var(--ink-faint); line-height: 1.45; }
+
+  /* =================== v6: interfaz =================== */
+  :root { --gold1: #f7dc94; --gold2: #d9a545; --gold3: #9c6a1f; --glass: rgba(24, 18, 13, 0.62); --glass-line: rgba(243, 234, 217, 0.16); }
+  svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .glass { background: var(--glass); border: 1px solid var(--glass-line); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+
+  /* ---- Inicio ---- */
+  #intro { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+    padding: 0 20px 3.5vh; transition: opacity .6s ease;
+    background: radial-gradient(60% 45% at 50% 0%, rgba(214, 160, 80, .16), transparent 70%), linear-gradient(to bottom, rgba(13,10,8,.25) 0%, rgba(13,10,8,.1) 40%, rgba(13,10,8,.45) 100%); }
+  #intro.hidden { opacity: 0; pointer-events: none; }
+  .rival-slot { position: absolute; top: 3.2vh; left: 50%; transform: translateX(-50%); width: min(430px, 70vw); aspect-ratio: 16 / 9;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border-radius: 18px;
+    background: linear-gradient(180deg, rgba(60, 46, 34, .55), rgba(28, 21, 15, .55)); border: 1px solid rgba(243, 234, 217, .14);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 20px 50px rgba(0,0,0,.35); text-align: center; }
+  .rival-slot .ico svg { width: 46px; height: 46px; stroke-width: 1.3; color: rgba(243,234,217,.5); }
+  .rival-slot b { font-size: 19px; font-weight: 600; color: var(--ink); margin-top: 6px; }
+  .rival-slot span { font-size: 13px; color: var(--ink-faint); }
+  .intro-card { width: min(860px, 94vw); text-align: center; }
+  .intro-card .eyebrow { font-size: 12px; letter-spacing: .24em; text-transform: uppercase; color: var(--ink-dim); font-weight: 600; }
+  .logo { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 8px 0 6px; font-weight: 400; }
+  .logo span { font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; font-weight: 700; font-size: clamp(54px, 7.2vw, 96px); letter-spacing: .04em; line-height: 1;
+    background: linear-gradient(180deg, #fff1c4 0%, var(--gold1) 30%, var(--gold2) 62%, var(--gold3) 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 3px 0 rgba(70, 42, 10, .55)) drop-shadow(0 10px 24px rgba(0,0,0,.45)); }
+  .filete { width: clamp(80px, 9vw, 130px); height: auto; stroke: var(--gold2); stroke-width: 2.6; fill: none; filter: drop-shadow(0 2px 2px rgba(0,0,0,.45)); }
+  .filete .lf { fill: var(--gold2); stroke: none; opacity: .9; }
+  .filete circle { fill: var(--gold2); stroke: none; }
+  .filete:not(.flip) { transform: scaleX(-1); }
+  .intro-card p.lead { font-size: 17px; line-height: 1.5; color: rgba(243,234,217,.85); margin: 0 auto 22px; max-width: 470px; text-shadow: 0 1px 10px rgba(0,0,0,.5); }
+  .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; max-width: 690px; margin: 0 auto 22px; }
+  .step { position: relative; padding: 16px 14px 16px; border-radius: 14px; text-align: center;
+    background: linear-gradient(180deg, rgba(40, 70, 52, .55), rgba(16, 34, 24, .62)); border: 1px solid rgba(243, 234, 217, .14);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 10px 30px rgba(0,0,0,.25); backdrop-filter: blur(6px); }
+  .step i { position: absolute; top: 10px; left: 10px; width: 24px; height: 24px; border-radius: 7px; border: 1px solid rgba(227,180,90,.7); color: var(--gold1);
+    font-style: normal; font-size: 13px; font-weight: 600; display: grid; place-items: center; }
+  .step .art { height: 72px; display: grid; place-items: center; margin: 2px 0 8px; }
+  .step .art img { max-height: 72px; max-width: 100%; }
+  .step .art svg { width: 54px; height: 54px; stroke-width: 1.2; color: rgba(247, 220, 148, .75); }
+  .step b { display: block; font-family: var(--serif); font-weight: 700; font-size: 17px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink); margin-bottom: 6px; }
+  .step span { font-size: 13.5px; line-height: 1.45; color: rgba(243,234,217,.72); }
+  .primary { display: inline-flex; align-items: center; gap: 10px; border: 0; border-radius: 12px; padding: 15px 30px; cursor: pointer;
+    background: linear-gradient(180deg, #ffe39b, #e7b552 55%, #c98d2e); color: #2a1a07; font-size: 16px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 3px 0 #8d5c1a, 0 14px 34px rgba(227, 180, 90, .28); transition: transform .15s ease, filter .2s; }
+  .primary svg { width: 19px; height: 19px; stroke-width: 2; }
+  .primary:hover { transform: translateY(-1px); filter: brightness(1.05); }
+  .primary:disabled { opacity: .55; cursor: default; transform: none; }
+  #introStatus { margin-top: 10px; min-height: 20px; font-size: 14px; color: var(--ink-dim); text-shadow: 0 1px 8px rgba(0,0,0,.6); }
+  #introStatus.error { color: var(--warn); }
+  .modes { display: flex; align-items: stretch; justify-content: center; gap: 10px; flex-wrap: wrap; }
+  .secondary { display: inline-flex; align-items: center; gap: 9px; border-radius: 12px; padding: 13px 20px; cursor: pointer; font-size: 14.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
+    color: var(--gold1); background: rgba(28, 22, 17, .72); border: 1px solid rgba(227,180,90,.45); backdrop-filter: blur(8px); transition: background .2s, transform .15s; }
+  .secondary:hover { background: rgba(60, 40, 24, .85); transform: translateY(-1px); }
+  .secondary:disabled { opacity: .5; cursor: default; transform: none; }
+  .secondary svg { width: 18px; height: 18px; }
+  #opts { display: flex; justify-content: center; align-items: center; gap: 14px; flex-wrap: wrap; margin: 12px auto 0; font-size: 12.5px; color: var(--ink-dim); }
+  #opts .seg { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: 10px; background: rgba(20, 15, 11, .6); border: 1px solid var(--glass-line); }
+  #opts .seg em { font-style: normal; padding: 0 7px 0 6px; color: var(--ink-faint); }
+  #opts .seg button { border: 0; background: none; color: var(--ink-dim); padding: 5px 9px; border-radius: 7px; font-size: 12.5px; cursor: pointer; }
+  #opts .seg button.on { background: rgba(227,180,90,.2); color: var(--gold1); font-weight: 600; }
+  /* pantallas bajas: todo más compacto para que entre debajo del recuadro del rival */
+  @media (max-height: 980px) {
+    .rival-slot { width: min(340px, 60vw); top: 2.4vh; } .rival-slot .ico svg { width: 34px; height: 34px; } .rival-slot b { font-size: 16px; }
+    .logo { margin: 2px 0 2px; } .logo span { font-size: clamp(48px, 6vw, 78px); } .filete { width: clamp(70px, 8vw, 110px); }
+    .intro-card p.lead { font-size: 15.5px; margin-bottom: 14px; }
+    .steps { margin-bottom: 14px; gap: 10px; } .step { padding: 10px 12px 12px; } .step .art { height: 46px; margin: 0 0 4px; } .step .art svg { width: 40px; height: 40px; } .step .art img { max-height: 46px; }
+    .step span { font-size: 12.5px; } #opts { margin-top: 10px; } #introStatus { margin-top: 4px; min-height: 14px; } .privacy { margin-top: 4px; padding: 8px 14px; font-size: 12px; }
+    #intro { padding-bottom: 2.2vh; }
+  }
+  #historyLine { margin-top: 8px; font-size: 12.5px; color: var(--ink-faint); min-height: 16px; }
+  #historyLine b { color: var(--ink-dim); font-weight: 600; }
+  #intro.invited .steps, #intro.invited #opts, #intro.invited #friendBtn, #intro.invited #practiceBtn { display: none; }
+  #mouseBtn { margin-top: 6px; background: none; border: 0; color: var(--ink-dim); font-size: 13.5px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  #mouseBtn:hover { color: var(--ink); }
+  .privacy { display: inline-flex; gap: 10px; align-items: flex-start; text-align: left; margin-top: 6px; padding: 10px 16px; border-radius: 12px;
+    font-size: 12.5px; line-height: 1.5; color: rgba(243,234,217,.7); background: rgba(16, 30, 22, .6); border: 1px solid rgba(243,234,217,.12); backdrop-filter: blur(8px); }
+  .privacy svg { width: 15px; height: 15px; color: var(--gold2); margin-top: 2px; }
+
+  /* ---- Botones de arriba ---- */
+  .ghost { display: inline-flex; align-items: center; gap: 8px; background: rgba(20, 15, 11, 0.6); border: 1px solid var(--glass-line); border-radius: 10px; padding: 8px 14px;
+    font-size: 13.5px; color: var(--ink); backdrop-filter: blur(8px); transition: border-color .2s, background .2s; }
+  .ghost svg { width: 15px; height: 15px; opacity: .85; }
+  .ghost:hover, .ghost.on { border-color: rgba(243, 234, 217, 0.38); background: rgba(34, 26, 19, .7); }
+  #voiceBtn.on::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #e0614f; animation: pulse 1.6s infinite; }
+  #statusPill { top: 18px; left: 18px; display: flex; align-items: center; gap: 9px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; font-weight: 600;
+    color: var(--ink-dim); background: rgba(20, 15, 11, 0.6); border: 1px solid var(--glass-line); border-radius: 999px; padding: 8px 14px; backdrop-filter: blur(8px); z-index: 11; }
+  #statusPill i { width: 7px; height: 7px; border-radius: 50%; background: #e0614f; box-shadow: 0 0 8px rgba(224, 97, 79, .7); }
+  #statusPill[data-hand="1"] i { background: var(--ok); box-shadow: 0 0 10px rgba(143, 209, 158, .6); }
+  #statusPill[data-held="1"] i { background: var(--accent); box-shadow: 0 0 12px rgba(227, 180, 90, .7); }
+
+  /* ---- Bazas ---- */
+  #bazas { top: 62px; left: 18px; display: flex; align-items: center; gap: 12px; padding: 9px 16px; border-radius: 12px; font-size: 14px; color: var(--ink-dim);
+    background: var(--glass); border: 1px solid var(--glass-line); backdrop-filter: blur(12px); }
+  #bazas .sep { width: 1px; height: 16px; background: var(--glass-line); }
+  #bazas .bz { display: flex; align-items: center; gap: 6px; }
+  #bazas em { font-style: normal; color: var(--ink); font-weight: 600; }
+  #bazas u { width: 13px; height: 13px; border-radius: 50%; border: 1.6px solid rgba(243,234,217,.45); text-decoration: none; }
+  #bazas .bz.cur u { border-color: var(--gold1); box-shadow: 0 0 8px rgba(247,220,148,.5); }
+  #bazas .bz[data-w="yo"] u { background: var(--gold2); border-color: var(--gold1); }
+  #bazas .bz[data-w="rival"] u { background: #e8e1d3; border-color: #fff; }
+  #bazas .bz[data-w="parda"] u { background: linear-gradient(90deg, var(--gold2) 50%, #e8e1d3 50%); border-color: rgba(255,255,255,.7); }
+
+  /* ---- Tarjeta del rival ---- */
+  #rivalCard { top: 16px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 12px; min-width: 330px;
+    border-radius: 16px; background: rgba(28, 22, 17, .72); border: 1px solid var(--glass-line); backdrop-filter: blur(16px); box-shadow: 0 14px 36px rgba(0,0,0,.35);
+    transition: border-color .3s, box-shadow .3s; }
+  #rivalCard.hot { border-color: rgba(247,220,148,.7); box-shadow: 0 0 0 3px rgba(227,180,90,.18), 0 14px 36px rgba(0,0,0,.35); }
+  #rivalCard .av { position: relative; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; background: rgba(243,234,217,.12); color: var(--ink); }
+  #rivalCard .av svg { width: 22px; height: 22px; }
+  #rivalCard .av i { position: absolute; right: 0; bottom: 0; width: 11px; height: 11px; border-radius: 50%; background: #5fc27a; border: 2px solid #1c1612; }
+  #rivalCard .tx { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+  #rivalCard .tx b { font-size: 16px; font-weight: 600; color: var(--ink); }
+  #rivalStatus { font-size: 13.5px; color: var(--ink-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color .3s; }
+  #rivalCard.hot #rivalStatus { color: var(--gold1); font-weight: 600; font-size: 15px; }
+  #rivalMute { background: none; border: 0; color: var(--ink-dim); padding: 6px; border-radius: 8px; }
+  #rivalMute:hover { color: var(--ink); background: rgba(255,255,255,.06); }
+  #rivalMute svg { width: 19px; height: 19px; }
+  #rivalMute .x { display: none; }
+  #rivalMute.muted .w { display: none; } #rivalMute.muted .x { display: inline; }
+
+  /* ---- Cantos (abajo a la izquierda) ---- */
+  #cantoDock { z-index: 6; left: 18px; bottom: 18px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+  #cantoDock .row { display: flex; align-items: center; gap: 8px; }
+  #cantoStatus { font-size: 13px; color: var(--ink-dim); padding: 6px 12px; border-radius: 10px; background: var(--glass); border: 1px solid var(--glass-line); backdrop-filter: blur(10px); }
+  #cantoStatus:empty { display: none; }
+  #voiceLine { align-self: flex-start; display: flex; align-items: center; gap: 8px; max-width: 520px; font-size: 13px; color: var(--ink-dim); padding: 5px 12px 5px 9px;
+    border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-line); backdrop-filter: blur(10px); cursor: pointer; user-select: none; }
+  #voiceLine svg { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+  #voiceLine i { width: 7px; height: 7px; border-radius: 50%; background: #6d655a; flex: none; }
+  #voiceLine[data-st="on"] i { background: #6fcf8a; box-shadow: 0 0 0 0 rgba(111,207,138,.6); animation: micPulse 1.8s infinite; }
+  #voiceLine[data-st="err"] { color: #f0b4a0; } #voiceLine[data-st="err"] i { background: #e0705a; }
+  #voiceLine span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #voiceLine b { color: var(--gold1); font-weight: 600; }
+  #voiceLine em { font-style: normal; color: var(--ink); }
+  @keyframes micPulse { 0% { box-shadow: 0 0 0 0 rgba(111,207,138,.55); } 70% { box-shadow: 0 0 0 7px rgba(111,207,138,0); } 100% { box-shadow: 0 0 0 0 rgba(111,207,138,0); } }
+  #cantoStatus b { color: var(--gold1); font-weight: 600; }
+  #cantoStatus button { background: none; border: 0; color: var(--ink-dim); text-decoration: underline; text-underline-offset: 3px; margin-left: 8px; font-size: 12.5px; }
+  #cantoToggle { width: 34px; height: 46px; border-radius: 10px; border: 1px solid var(--glass-line); background: var(--glass); color: var(--ink-dim); display: grid; place-items: center; backdrop-filter: blur(10px); }
+  #cantoToggle svg { transition: transform .3s; transform: rotate(180deg); }
+  #cantoDock.collapsed #cantoToggle svg { transform: none; }
+  #cantoBar { display: flex; align-items: center; gap: 8px; padding: 7px; border-radius: 13px; transform-origin: left center; transition: opacity .3s, transform .35s cubic-bezier(.2,.9,.25,1);
+    background: linear-gradient(180deg, #6b3a1c, #4a2612); border: 1px solid #8c5a2e; box-shadow: inset 0 1px 0 rgba(255,220,170,.25), 0 10px 28px rgba(0,0,0,.4); }
+  #cantoDock.collapsed #cantoBar { opacity: 0; transform: scaleX(.6); pointer-events: none; }
+  #cantoBar .grp { display: flex; gap: 3px; }
+  #cantoBar button { border: 1px solid #a8692f; border-radius: 9px; padding: 8px 11px; font-size: 12.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #fff3dc;
+    background: linear-gradient(180deg, #c97a3a, #9a5422); box-shadow: inset 0 1px 0 rgba(255,225,180,.45), 0 2px 0 #5a2f12; text-shadow: 0 1px 0 rgba(0,0,0,.35); transition: filter .15s, opacity .2s, transform .1s; }
+  #cantoBar button.sm { padding: 8px 8px; font-size: 11.5px; }
+  #cantoBar .grp button:first-child { border-radius: 9px 4px 4px 9px; } #cantoBar .grp button:last-child { border-radius: 4px 9px 9px 4px; } #cantoBar .grp button:not(:first-child):not(:last-child) { border-radius: 4px; }
+  #cantoBar button.no { background: linear-gradient(180deg, #c8463a, #8e2219); border-color: #d1584b; }
+  #cantoBar button:hover:not(:disabled) { filter: brightness(1.12); }
+  #cantoBar button:active:not(:disabled) { transform: translateY(1px); }
+  #cantoBar button:disabled { opacity: .38; cursor: default; filter: saturate(.6); }
+  #cantoBar button.pulse { animation: glow 1.3s ease-in-out infinite; }
+  @keyframes glow { 50% { box-shadow: inset 0 1px 0 rgba(255,225,180,.45), 0 0 0 3px rgba(247,220,148,.45), 0 2px 0 #5a2f12; } }
+
+  /* ---- Banner (resultados) ---- */
+  #cantoBanner { position: fixed; z-index: 7; left: 50%; top: 40%; transform: translate(-50%, -50%) scale(.92); opacity: 0; pointer-events: none;
+    text-align: center; transition: opacity .3s ease, transform .45s cubic-bezier(.2,.9,.25,1.2); }
+  #cantoBanner.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  #cantoBanner .plate { background: rgba(20, 15, 11, 0.8); border: 1px solid rgba(227,180,90,.45); border-radius: 16px; padding: 12px 36px; backdrop-filter: blur(10px); box-shadow: 0 20px 60px rgba(0,0,0,.45); }
+  #cantoBanner small { display: block; font-size: 11px; letter-spacing: .22em; text-transform: uppercase; color: var(--ink-faint); }
+  #cantoBanner b { display: block; font-family: var(--serif); font-weight: 400; font-size: 44px; line-height: 1.1; color: #f5d48a; margin-top: 4px; }
+  #cantoBanner.resp b { font-size: 36px; color: var(--ink); }
+  #cantoUndo { display: none !important; }
+
+  /* ---- Reloj en arco ---- */
+  #turnArc { left: 50%; bottom: 0; transform: translateX(-50%); width: 300px; height: 150px; z-index: 4; pointer-events: none; transition: opacity .4s; }
+  #turnArc svg { width: 300px; height: 150px; stroke-width: 9; }
+  #turnArc .track { stroke: rgba(20, 15, 11, .55); }
+  #turnArc .prog { stroke: url(#none); stroke: var(--gold2); filter: drop-shadow(0 0 6px rgba(227,180,90,.6)); transition: stroke .3s; }
+  #turnArc.low .prog { stroke: #e0614f; filter: drop-shadow(0 0 6px rgba(224,97,79,.7)); }
+  #turnArc.rival .prog { stroke: rgba(243,234,217,.55); filter: none; }
+  #turnArc::before { content: ''; position: absolute; left: 24px; right: 24px; bottom: 0; height: 126px; border-radius: 130px 130px 0 0;
+    background: radial-gradient(120% 100% at 50% 100%, rgba(40, 18, 12, .85), rgba(40, 18, 12, .55) 60%, rgba(40, 18, 12, 0) 100%); }
+  #turnArc .txt { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  #turnArc .row { display: flex; align-items: center; justify-content: center; gap: 9px; }
+  #manoTag { display: none; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--gold2); margin-bottom: 1px; }
+  #manoTag.on { display: inline-flex; }
+  #manoTag svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  #pauseBtn { pointer-events: auto; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; padding: 0; cursor: pointer;
+    border: 1px solid rgba(227,180,90,.4); background: rgba(28,22,17,.6); color: var(--gold1); opacity: .8; transition: opacity .2s, background .2s; }
+  #pauseBtn:hover { opacity: 1; background: rgba(60,40,24,.85); }
+  #pauseBtn svg { width: 11px; height: 11px; fill: currentColor; stroke: none; stroke-width: 0; }
+  #pauseBtn .pl, #turnArc.paused #pauseBtn .pz { display: none; } #turnArc.paused #pauseBtn .pl { display: block; }
+  #turnArc.paused .prog { stroke: rgba(243,234,217,.35); filter: none; }
+  #tantosBar { display: none; align-items: center; gap: 8px; padding: 7px 7px 7px 14px; border-radius: 13px;
+    background: linear-gradient(180deg, #6b3a1c, #4a2612); border: 1px solid #8c5a2e; box-shadow: inset 0 1px 0 rgba(255,220,170,.25), 0 10px 28px rgba(0,0,0,.4); }
+  #tantosBar.on { display: flex; }
+  #tantosBar small { font-family: var(--serif); font-size: 16px; color: var(--gold1); margin-right: 4px; }
+  #tantosBar button { border: 1px solid #a8692f; border-radius: 9px; padding: 8px 13px; font-size: 12.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #fff3dc;
+    background: linear-gradient(180deg, #c97a3a, #9a5422); box-shadow: inset 0 1px 0 rgba(255,225,180,.45), 0 2px 0 #5a2f12; text-shadow: 0 1px 0 rgba(0,0,0,.35); animation: glow 1.3s ease-in-out infinite; }
+  #tantosBar button:hover { filter: brightness(1.12); }
+  #cantoDock.declaring #cantoBar { display: none; }
+  #pausa .box p b { color: var(--gold1); font-weight: 600; }
+  .stats { font-size: 13.5px !important; color: var(--ink-faint) !important; margin-top: -10px !important; }
+  #lobby .box { max-width: 520px; }
+  #lobbyLinkRow { display: flex; gap: 8px; margin: 4px 0 12px; }
+  #lobbyLink { flex: 1; min-width: 0; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--glass-line); background: rgba(10,8,6,.6); color: var(--ink); font-size: 14px; }
+  .lobby-status { font-size: 14px !important; color: var(--gold1) !important; }
+  .lobby-status.err { color: var(--warn) !important; }
+  .linkish { background: none; border: 0; color: var(--ink-dim); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; font-size: 13.5px; }
+  #practice { position: fixed; top: 76px; left: 18px; z-index: 5; display: none; }
+  #practice.on { display: block; }
+  #practice .pbox { width: 260px; padding: 14px 16px; border-radius: 14px; background: rgba(20, 15, 11, .78); border: 1px solid var(--glass-line); backdrop-filter: blur(12px); }
+  #practice .phead { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+  #practice .phead b { font-family: var(--serif); font-size: 20px; color: var(--gold1); font-weight: 400; }
+  #practice .phead span { font-size: 13px; color: var(--ink-dim); }
+  #practice .prow { display: flex; align-items: center; gap: 9px; font-size: 13.5px; color: var(--ink-dim); padding: 3px 0; }
+  #practice .prow i { width: 10px; height: 10px; border-radius: 50%; background: #5d554b; flex: none; transition: background .15s; }
+  #practice .prow i.ok { background: #6fcf8a; } #practice .prow i.mid { background: var(--gold2); }
+  #pLast { margin: 10px 0 12px; font-size: 13.5px; line-height: 1.4; color: var(--ink); min-height: 38px; }
+  #practice .pbtns { display: flex; gap: 8px; } #practice .pbtns .secondary { padding: 8px 14px; font-size: 12px; }
+  #pRec.on { color: #ffb4a4; border-color: #e0705a; }
+  #rivalName small { font-weight: 400; color: var(--ink-faint); }
+  body.practicing #cantoDock, body.practicing #turnArc, body.practicing #rivalCard, body.practicing #bazas { display: none !important; }
+  #turnArc .txt b { font-family: var(--serif); font-size: 22px; letter-spacing: .06em; text-transform: uppercase; color: var(--gold1); }
+  #turnArc.rival .txt b { color: var(--ink); font-size: 18px; }
+  #turnArc .txt span { font-size: 15px; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+  #turnArc.low .txt span { color: #f08a7a; }
+  #turnArc.dim { opacity: .3; }
+  #hint { bottom: 168px !important; font-family: var(--sans) !important; font-size: 14.5px !important; color: var(--ink) !important; padding: 8px 16px; border-radius: 999px;
+    background: rgba(20, 15, 11, .72); border: 1px solid var(--glass-line); backdrop-filter: blur(10px); text-shadow: none !important; white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="world"><canvas id="rivalLayer"></canvas><img id="tableImg" alt=""></div>
+<video id="remoteVideo" playsinline autoplay style="position:fixed;width:2px;height:2px;opacity:0;pointer-events:none;left:0;top:0"></video>
+<div id="stage"></div>
+<div class="vignette"></div>
+
+<section id="intro">
+  <div class="rival-slot"><div class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="M16 10.5 21 7.5v9l-5-3"/></svg></div><b>Acá vas a ver a tu rival</b><span>Cámara apagada · activala para empezar</span></div>
+  <div class="intro-card">
+    <div class="eyebrow" id="eyebrow">Truco argentino · con las manos</div>
+    <h1 class="logo"><svg class="filete" viewBox="0 0 150 54"><path d="M148 27 C128 27 114 15 96 15 C78 15 68 27 73 36 C78 45 93 42 92 32 C91 25 82 24 80 30"/><path d="M148 27 C130 30 118 40 102 42 C84 44 68 39 54 33 C42 28 30 26 21 30 C11 35 12 47 21 47 C28 47 30 39 24 37"/><path class="lf" d="M118 20 C113 9 101 4 90 6 C99 9 107 14 118 20 Z"/><path class="lf" d="M60 31 C52 24 41 22 34 25 C42 26 50 28 60 31 Z"/><circle cx="142" cy="27" r="2.6"/><circle cx="44" cy="17" r="1.8"/><circle cx="36" cy="14" r="1.2"/></svg><span>TRUCO</span><svg class="filete flip" viewBox="0 0 150 54"><path d="M148 27 C128 27 114 15 96 15 C78 15 68 27 73 36 C78 45 93 42 92 32 C91 25 82 24 80 30"/><path d="M148 27 C130 30 118 40 102 42 C84 44 68 39 54 33 C42 28 30 26 21 30 C11 35 12 47 21 47 C28 47 30 39 24 37"/><path class="lf" d="M118 20 C113 9 101 4 90 6 C99 9 107 14 118 20 Z"/><path class="lf" d="M60 31 C52 24 41 22 34 25 C42 26 50 28 60 31 Z"/><circle cx="142" cy="27" r="2.6"/><circle cx="44" cy="17" r="1.8"/><circle cx="36" cy="14" r="1.2"/></svg></h1>
+    <p class="lead" id="lead">Jugá con tus manos frente a la webcam, mirando a tu rival a la cara, como en una mesa de verdad.</p>
+    <div class="steps">
+      <div class="step"><i>1</i><div class="art" data-step="1"><svg viewBox="0 0 24 24"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11M11 11V4a1.5 1.5 0 0 1 3 0v7M14 11V5.5a1.5 1.5 0 0 1 3 0V13M17 13v-3a1.5 1.5 0 0 1 3 0v4a7 7 0 0 1-7 7h-1a7 7 0 0 1-6.3-3.9L4 14.5a1.5 1.5 0 0 1 2.6-1.4L8 15"/></svg></div><b>Mostrá</b><span>Levantá una mano: tus cartas aparecen en ella.</span></div>
+      <div class="step"><i>2</i><div class="art" data-step="2"><svg viewBox="0 0 24 24"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11M11 11V4a1.5 1.5 0 0 1 3 0v7M14 11V5.5a1.5 1.5 0 0 1 3 0V13M17 13v-3a1.5 1.5 0 0 1 3 0v4a7 7 0 0 1-7 7h-1a7 7 0 0 1-6.3-3.9L4 14.5a1.5 1.5 0 0 1 2.6-1.4L8 15"/></svg></div><b>Agarrá</b><span>Con la otra mano, pellizcá la carta que vas a jugar.</span></div>
+      <div class="step"><i>3</i><div class="art" data-step="3"><svg viewBox="0 0 24 24"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11M11 11V4a1.5 1.5 0 0 1 3 0v7M14 11V5.5a1.5 1.5 0 0 1 3 0V13M17 13v-3a1.5 1.5 0 0 1 3 0v4a7 7 0 0 1-7 7h-1a7 7 0 0 1-6.3-3.9L4 14.5a1.5 1.5 0 0 1 2.6-1.4L8 15"/></svg></div><b>Tirá</b><span>Empujá hacia la mesa y abrí los dedos.</span></div>
+    </div>
+    <div class="modes">
+      <button id="startBtn" class="primary"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span id="startLabel">Contra la computadora</span></button>
+      <button id="friendBtn" class="secondary"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c.6-3.4 3-5.5 6-5.5s5.4 2.1 6 5.5"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.6c2.3.3 4 2 4.5 4.9"/></svg>Con un amigo</button>
+      <button id="practiceBtn" class="secondary"><svg viewBox="0 0 24 24"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11M11 11V4a1.5 1.5 0 0 1 3 0v7M14 11V5.5a1.5 1.5 0 0 1 3 0V13M17 13v-3a1.5 1.5 0 0 1 3 0v4a7 7 0 0 1-7 7h-1a7 7 0 0 1-6.3-3.9L4 14.5a1.5 1.5 0 0 1 2.6-1.4L8 15"/></svg>Practicar</button>
+    </div>
+    <div id="opts">
+      <span class="seg" data-k="target"><em>Partida a</em><button data-v="15">15</button><button data-v="30">30</button></span>
+      <span class="seg" data-k="flor"><em>Flor</em><button data-v="false">Sin</button><button data-v="true">Con</button></span>
+      <span class="seg" data-k="dificultad"><em>Rival</em><button data-v="fácil">Fácil</button><button data-v="normal">Normal</button><button data-v="difícil">Difícil</button></span>
+      <span class="seg" data-k="turnSeconds"><em>Turno</em><button data-v="30">30 s</button><button data-v="60">1 min</button><button data-v="90">1:30</button></span>
+    </div>
+    <div id="introStatus" role="status"></div>
+    <button id="mouseBtn">o jugá con el mouse o el dedo, sin cámara</button>
+    <div id="historyLine"></div>
+    <div class="privacy"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>La cámara se procesa en tu computadora y no se sube a ningún lado; con un amigo, tu video y tu voz van directo a su navegador.<br>Para cantar en voz alta se usa el reconocimiento de voz del navegador (en Chrome, el de Google).</span></div>
+  </div>
+</section>
+
+<div id="hudTop" class="hud">
+  <button class="ghost" id="voiceBtn" title="Cantar en voz alta: truco, envido, quiero… (V)">Voz<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+  <button class="ghost" id="resetBtn" title="Empezar una partida nueva (R)">Nueva partida<svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.6-4.4M4 5v4h4M4 13a8 8 0 0 0 14.6 4.4M20 19v-4h-4"/></svg></button>
+  <button class="ghost" id="debugBtn" title="Ajustes y puntos de seguimiento (D)">Depuración<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+</div>
+<div id="statusPill" class="hud"><i></i><span id="stateLabel">Cámara apagada</span></div>
+<div id="bazas" class="hud"><span class="lbl">Mano</span><span class="sep"></span><span class="bz" data-i="0">1ª: <em></em><u></u></span><span class="sep"></span><span class="bz" data-i="1">2ª: <em></em><u></u></span><span class="sep"></span><span class="bz" data-i="2">3ª: <em></em><u></u></span></div>
+<div id="rivalCard" class="hud"><div class="av"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><i></i></div><div class="tx"><b id="rivalName">Computadora · <small>normal</small></b><span id="rivalStatus">Esperando…</span></div><button id="rivalMute" title="Voz del rival"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="w" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path class="x" d="M16 9l5 6M21 9l-5 6"/></svg></button></div>
+<div id="hint" class="hud hidden"></div>
+<div id="cantoDock" class="hud">
+  <div id="voiceLine" data-st="off" title="Tocá para prender o apagar la voz (V)"><i></i><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span id="voiceText">Voz apagada</span></div>
+  <div id="cantoStatus"></div>
+  <div class="row">
+    <button id="cantoToggle" title="Mostrar u ocultar los cantos"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+    <div id="tantosBar"><small id="tantosLabel">Tus tantos</small><button id="tantosSay">Tengo 27</button><button id="tantosGood">Son buenas</button></div>
+    <div id="cantoBar">
+      <div class="grp"><button data-k="envido">Envido</button><button data-k="real" class="sm">Real</button><button data-k="falta" class="sm">Falta</button></div>
+      <button data-k="truco" id="trucoBtn">Truco</button>
+      <button data-k="flor" id="florBtn" style="display:none">Flor</button>
+      <button data-k="mazo">Al mazo</button>
+      <button data-k="quiero">Quiero</button>
+      <button data-k="noquiero" class="no">No quiero</button>
+    </div>
+  </div>
+</div>
+<div id="cantoBanner" role="status"><div class="plate"><small id="cantoWho">Cantaste</small><b id="cantoText">Truco</b></div><button id="cantoUndo">Anular</button></div>
+<section id="final" class="overlay"><div class="box"><h2 id="finalTitle">¡Ganaste!</h2><p id="finalScore">30 a 12</p><p id="finalStats" class="stats"></p><button id="newGameBtn" class="primary">Otra partida</button></div></section>
+<section id="lobby" class="overlay"><div class="box">
+  <h2 id="lobbyTitle">Invitá a tu amigo</h2>
+  <p id="lobbySub">Mandale este link. Cuando lo abra y active su cámara, empieza la partida.</p>
+  <div id="lobbyLinkRow"><input id="lobbyLink" readonly value=""><button id="lobbyCopy" class="secondary">Copiar</button></div>
+  <p id="lobbyStatus" class="lobby-status">Preparando la sala…</p>
+  <button id="lobbyCancel" class="linkish">Cancelar</button>
+</div></section>
+<section id="practice" class="hud"><div class="pbox">
+  <div class="phead"><b>Práctica</b><span id="pCount">0 tiradas</span></div>
+  <div class="prow"><i id="pHolder"></i><span>Mano que sostiene</span></div>
+  <div class="prow"><i id="pPlayer"></i><span>Mano que juega</span></div>
+  <div class="prow"><i id="pPinch"></i><span id="pPinchTxt">Dedos</span></div>
+  <div id="pLast">Agarrá una carta y tirala hacia la mesa.</div>
+  <div class="pbtns"><button id="pRec" class="secondary">Grabar</button><button id="pExit" class="secondary">Salir</button></div>
+</div></section>
+<section id="calib" class="overlay"><div class="box"><h2 id="calibTitle">Calibración</h2><p id="calibSub"></p><div id="calibTrack"><div id="calibBar"></div></div><button id="calibSkip">Saltear</button></div></section>
+<div id="turnArc" class="hud"><svg viewBox="0 0 300 150"><path class="track" d="M20 150 A130 130 0 0 1 280 150"/><path id="turnProg" class="prog" d="M20 150 A130 130 0 0 1 280 150"/></svg>
+  <div class="txt"><div id="manoTag"><svg viewBox="0 0 24 24"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11M11 11V4a1.5 1.5 0 0 1 3 0v7M14 11V5.5a1.5 1.5 0 0 1 3 0V13M17 13v-3a1.5 1.5 0 0 1 3 0v4a7 7 0 0 1-7 7h-1a7 7 0 0 1-6.3-3.9L4 14.5a1.5 1.5 0 0 1 2.6-1.4L8 15"/></svg>Sos mano</div><b id="turnWho">Tu turno</b>
+    <div class="row"><span id="turnTime">1:00</span><button id="pauseBtn" title="Pausar la partida (P)" aria-label="Pausar"><svg class="pz" viewBox="0 0 10 10"><rect x="1.6" y="0.8" width="2.2" height="8.4" rx="0.8"/><rect x="6.2" y="0.8" width="2.2" height="8.4" rx="0.8"/></svg><svg class="pl" viewBox="0 0 10 10"><path d="M2.5 1.2 L8.6 5 L2.5 8.8 Z"/></svg></button></div></div></div>
+<section id="pausa" class="overlay"><div class="box"><h2>Partida en pausa</h2><p id="pausaWho">La pediste vos</p><button id="resumeBtn" class="primary">Reanudar</button></div></section>
+
+<aside id="debug" aria-label="Panel de depuración">
+  <div class="cam"><video id="video" playsinline muted></video><canvas id="camOverlay"></canvas></div>
+  <h2>Seguimiento</h2>
+  <div class="metrics">
+    <span>Estado del gesto</span><span id="mState">—</span>
+    <span>Mano</span><span id="mHand">—</span>
+    <span>Velocidad hacia el centro</span><span id="mSpeed">—</span>
+    <span>Seguimiento</span><span id="mFps">—</span>
+    <span>Inferencia</span><span id="mInfer">—</span>
+  </div>
+  <div class="bar" id="pinchBar"><div class="fill" id="pinchFill"></div><div class="mark" id="markOn"></div><div class="mark off" id="markOff"></div></div>
+  <div class="bar-legend"><span>Pellizco <b id="mPinch">—</b></span><span>agarra · suelta</span></div>
+  <div id="decision">—</div>
+  <h2>Voz</h2>
+  <div id="heard">Activá la voz para ver acá lo que se escucha.</div>
+  <h2>Pellizco</h2>
+  <div id="ctlPinch"></div>
+  <h2>Lanzamiento</h2>
+  <div id="ctlThrow"></div>
+  <h2>Partida</h2>
+  <div id="ctlGame"></div>
+  <h2>Suavizado y tolerancias</h2>
+  <div id="ctlFilter"></div>
+  <h2>Área de la cámara</h2>
+  <p class="note">El recuadro punteado es la zona de la imagen donde se mueven tus manos. Dorado: la mano que sostiene el abanico. Verde: la que juega. Subir la mano o acercarla a la cámara = ir hacia la mesa.</p>
+  <div id="ctlCal"></div>
+  <div class="row-btns"><button id="recalib">Calibración guiada</button></div>
+  <h2>Grabación de movimientos</h2>
+  <p class="note">Graba solo los puntos de tus manos (sin imagen) para poder reproducir tus gestos y ajustar el reconocimiento. Se descarga como archivo en tu computadora.</p>
+  <div class="row-btns"><button id="recBtn">Grabar movimientos</button></div>
+  <div class="row-btns"><button id="centerCal">Centrar el área en mis manos</button><button id="resetSettings">Valores por defecto</button></div>
+</aside>
+
+<!-- 0 · IMÁGENES: mesa y baraja (incluidas en el archivo) -->
+<script>
+/*@@ASSETS@@*/
+</script>
+<!-- 1 · NÚCLEO DE INTERACCIÓN (sin DOM: probado con node --test) -->
+<script>
+/*@@CORE@@*/
+</script>
+<!-- 1b · MOTOR DE REGLAS Y COMPUTADORA RIVAL (probado con node --test) -->
+<script>
+/*@@ENGINE@@*/
+</script>
+<!-- 2 · NAIPES -->
+<script>
+/*@@CARDART@@*/
+</script>
+
+/*@@MODULE@@*/
+</body>
+</html>

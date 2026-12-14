@@ -1,0 +1,324 @@
+/* ==========================================================================
+   MOTOR DE REGLAS DEL TRUCO ARGENTINO (2 jugadores) + COMPUTADORA RIVAL
+   Sin DOM ni 3D. Es la "fuente de verdad" de la partida; en la etapa online
+   va a correr en el servidor. Jugadores: 'yo' y 'rival'.
+   ========================================================================== */
+const SUIT_LIST = ['espadas', 'bastos', 'oros', 'copas'];
+const VALUES = [1, 2, 3, 4, 5, 6, 7, 10, 11, 12];
+const OTHER = { yo: 'rival', rival: 'yo' };
+
+function makeDeck() {
+  const d = [];
+  for (const suit of SUIT_LIST) for (const value of VALUES) d.push({ id: `${value}-${suit}`, suit, value });
+  return d;
+}
+function shuffle(arr, rng = Math.random) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+// Jerarquía del truco: ancho de espadas > ancho de bastos > 7 de espadas > 7 de oros > 3 > 2 > anchos falsos > 12 > 11 > 10 > 7 falsos > 6 > 5 > 4
+const SPECIAL_RANK = { '1-espadas': 14, '1-bastos': 13, '7-espadas': 12, '7-oros': 11 };
+const VALUE_RANK = { 3: 10, 2: 9, 1: 8, 12: 7, 11: 6, 10: 5, 7: 4, 6: 3, 5: 2, 4: 1 };
+const trucoRank = (c) => SPECIAL_RANK[c.id] ?? VALUE_RANK[c.value];
+const envidoValue = (c) => (c.value >= 10 ? 0 : c.value);
+function envidoPoints(cards) {
+  let best = Math.max(...cards.map(envidoValue));
+  for (let i = 0; i < cards.length; i++) for (let j = i + 1; j < cards.length; j++)
+    if (cards[i].suit === cards[j].suit) best = Math.max(best, 20 + envidoValue(cards[i]) + envidoValue(cards[j]));
+  return best;
+}
+// Ganador de la mano según las bazas ('yo' | 'rival' | 'parda'); null si todavía no está definido.
+function handWinner(results, mano) {
+  const w = { yo: 0, rival: 0 };
+  for (const r of results) if (r !== 'parda') w[r]++;
+  if (w.yo >= 2) return 'yo';
+  if (w.rival >= 2) return 'rival';
+  const [a, b, c] = results;
+  if (a === 'parda') {
+    if (b === undefined) return null;
+    if (b !== 'parda') return b;               // parda la primera: gana el que gana la segunda
+    if (c === undefined) return null;
+    return c !== 'parda' ? c : mano;           // tres pardas: gana el mano
+  }
+  if (b === 'parda') return a;                 // gana la primera y empata la segunda
+  if (c === 'parda') return a;                 // primera para uno, segunda para el otro, tercera parda: gana el de la primera
+  return null;
+}
+
+const CANTO_INFO = {
+  truco: { label: 'Truco', family: 'truco', level: 1 }, retruco: { label: 'Retruco', family: 'truco', level: 2 }, vale4: { label: 'Vale cuatro', family: 'truco', level: 3 },
+  envido: { label: 'Envido', family: 'envido', pts: 2 }, real: { label: 'Real envido', family: 'envido', pts: 3 }, falta: { label: 'Falta envido', family: 'envido' },
+  flor: { label: 'Flor', family: 'flor' }, quiero: { label: 'Quiero', family: 'resp' }, noquiero: { label: 'No quiero', family: 'resp' },
+  mazo: { label: 'Me voy al mazo', family: 'mazo' },
+};
+
+class TrucoGame {
+  constructor({ target = 30, flor = false, rng = Math.random } = {}) { this.target = target; this.flor = flor; this.rng = rng; this.newGame(); }
+  newGame() { this.scores = { yo: 0, rival: 0 }; this.over = null; this.handNo = 0; this.mano = this.rng() < 0.5 ? 'yo' : 'rival'; this.newHand(true); }
+  newHand(first = false) {
+    if (!first) this.mano = OTHER[this.mano];
+    this.handNo++;
+    const deck = shuffle(makeDeck(), this.rng), pie = OTHER[this.mano];
+    this.hands = { [pie]: [deck[0], deck[2], deck[4]], [this.mano]: [deck[1], deck[3], deck[5]] };
+    this.dealt = { yo: this.hands.yo.slice(), rival: this.hands.rival.slice() };
+    this.current = { yo: null, rival: null }; this.bazas = [];
+    this.leader = this.mano; this.turn = this.mano;
+    this.truco = { level: 0, status: null, by: null };
+    this.envido = { chain: [], status: null, closed: false, result: null };
+    this.flored = { yo: false, rival: false };
+    this.pending = []; this.handOver = null; this.log = []; this.declare = null;
+  }
+  get bazaIndex() { return this.bazas.length; }
+  canPlay(p) { return !this.over && !this.handOver && !this.declare && this.pending.length === 0 && this.turn === p; }
+  // Única fuente de verdad de "a quién le toca hacer algo": decir los tantos, responder un canto o jugar
+  actor() {
+    if (this.over || this.handOver) return null;
+    if (this.declare) return this.declare.order[this.declare.step];
+    const top = this.pending[this.pending.length - 1];
+    return top ? OTHER[top.by] : this.turn;
+  }
+  /** Declaración de tantos del envido querido: primero la mano dice los suyos; el pie dice los suyos si gana, o "son buenas".
+   *  what: 'tantos' | 'buenas'. Nunca se muestran las cartas: solo los números. */
+  declareTantos(by, what) {
+    const d = this.declare;
+    if (!d) return { ok: false, reason: 'No hay tantos para decir' };
+    const who = d.order[d.step];
+    if (by !== who) return { ok: false, reason: 'Le toca decir los tantos al otro' };
+    if (d.step === 0) {
+      if (what !== 'tantos') return { ok: false, reason: 'La mano siempre dice sus tantos' };
+      d.said[by] = d.pts[by]; d.step = 1;
+      return { ok: true, events: [{ type: 'tantos', by, value: d.pts[by] }] };
+    }
+    const mano = d.order[0], pie = d.order[1];
+    let winner;
+    if (what === 'buenas') { d.said[pie] = 'buenas'; winner = mano; }
+    else { d.said[pie] = d.pts[pie]; winner = d.pts[pie] > d.pts[mano] ? pie : mano; }   // empate: gana la mano
+    const result = { pts: d.pts, said: d.said, winner, points: d.points };
+    this.envido.result = result; this.declare = null;
+    this.addPoints(winner, d.points);
+    return { ok: true, events: [{ type: 'tantos', by, value: what === 'buenas' ? 'buenas' : d.pts[pie] }, { type: 'envido', ...result }] };
+  }
+  envidoOpenFor(p) { return !this.envido.closed && this.bazas.length === 0 && this.current[p] === null && this.truco.status !== 'quiero'; }
+  trucoValue() { return this.truco.status === 'quiero' ? this.truco.level + 1 : Math.max(1, this.truco.level); }
+  faltaValue() { return this.target - Math.max(this.scores.yo, this.scores.rival); }
+  chainValue(chain) { return chain.reduce((a, k) => a + (k === 'falta' ? this.faltaValue() : CANTO_INFO[k].pts), 0); }
+
+  play(p, cardId) {
+    if (!this.canPlay(p)) return { ok: false, reason: this.declare ? 'Primero se dicen los tantos' : this.pending.length ? 'Primero hay que responder el canto' : 'No es tu turno' };
+    const idx = this.hands[p].findIndex((c) => c.id === cardId);
+    if (idx < 0) return { ok: false, reason: 'Esa carta no está en la mano' };
+    const [card] = this.hands[p].splice(idx, 1);
+    this.current[p] = card;
+    const events = [{ type: 'played', by: p, card, col: this.bazas.length }];
+    if (!this.current[OTHER[p]]) { this.turn = OTHER[p]; return { ok: true, events }; }
+    // se completa la baza
+    const ry = trucoRank(this.current.yo), rr = trucoRank(this.current.rival);
+    const winner = ry > rr ? 'yo' : rr > ry ? 'rival' : 'parda';
+    this.bazas.push({ yo: this.current.yo, rival: this.current.rival, winner });
+    this.current = { yo: null, rival: null };
+    if (winner !== 'parda') this.leader = winner;
+    this.turn = this.leader;
+    if (this.bazas.length === 1 && !this.envido.closed) this.envido.closed = true;   // pasada la primera baza no hay envido
+    events.push({ type: 'baza', winner, index: this.bazas.length - 1 });
+    const hw = handWinner(this.bazas.map((b) => b.winner), this.mano);
+    if (hw) events.push(this.endHand(hw, this.trucoValue(), 'bazas'));
+    return { ok: true, events };
+  }
+  endHand(winner, points, reason) {
+    this.pending = [];
+    this.addPoints(winner, points);
+    this.handOver = { winner, points, reason };
+    return { type: 'handEnd', winner, points, reason };
+  }
+  addPoints(p, n) {
+    this.scores[p] = Math.min(this.target, this.scores[p] + n);
+    if (this.scores[p] >= this.target && !this.over) this.over = p;
+  }
+
+  /** Canta o responde. Devuelve {ok, reason?, label, kind, events}. */
+  sing(key, by) {
+    const c = CANTO_INFO[key];
+    if (!c) return { ok: false, reason: 'desconocido' };
+    if (this.over || this.handOver) return { ok: false, reason: 'La mano ya terminó' };
+    if (this.declare) return { ok: false, reason: 'Primero se dicen los tantos' };
+    const top = this.pending[this.pending.length - 1];
+    const ok = (kind, events = []) => { this.log.push({ key, by }); return { ok: true, key, by, label: c.label, kind, events }; };
+    const no = (reason) => ({ ok: false, key, by, reason });
+    switch (c.family) {
+      case 'resp': {
+        if (!top) return no(`“${c.label}” sin nada cantado: no se toma`);
+        if (top.by === by) return no('No podés responder tu propio canto');
+        this.pending.pop();
+        const events = [];
+        if (top.family === 'envido') {
+          this.envido.closed = true;
+          if (key === 'quiero') {
+            // querido: ahora se dicen los tantos (primero la mano); los puntos se anotan al terminar
+            const pts = { yo: envidoPoints(this.dealt.yo), rival: envidoPoints(this.dealt.rival) };
+            const points = this.chainValue(this.envido.chain);
+            this.envido.status = 'quiero';
+            this.declare = { order: [this.mano, OTHER[this.mano]], step: 0, said: {}, pts, points };
+            events.push({ type: 'declarar', first: this.mano, points });
+          } else {
+            const ch = this.envido.chain, points = ch.length === 1 ? 1 : this.chainValue(ch.slice(0, -1));
+            this.envido.status = 'no quiero'; this.envido.result = { winner: top.by, points, refused: true };
+            this.addPoints(top.by, points);
+            events.push({ type: 'envido', winner: top.by, points, refused: true });
+          }
+        } else if (top.family === 'truco') {
+          if (key === 'quiero') this.truco.status = 'quiero';
+          else { this.truco.status = 'no quiero'; events.push(this.endHand(top.by, Math.max(1, this.truco.level), 'no quiero')); }
+        }
+        return ok('respuesta', events);
+      }
+      case 'envido': {
+        const raising = top && top.family === 'envido';
+        if (raising && top.by === by) return no('Esperá la respuesta');
+        if (!raising) {
+          if (!this.envidoOpenFor(by)) return no(this.envido.closed ? 'El envido ya se jugó' : 'El envido ya no corresponde');
+          if (top && top.family === 'truco' && top.by === by) return no('Esperá la respuesta');
+        }
+        const ch = this.envido.chain;
+        if (ch.includes('falta')) return no('Después de la falta solo queda responder');
+        if (key === 'envido' && (ch.filter((k) => k === 'envido').length >= 2 || ch.includes('real'))) return no('Ese envido ya no corresponde');
+        if (key === 'real' && ch.includes('real')) return no('El real envido ya está cantado');
+        if (raising) this.pending.pop();
+        ch.push(key); this.envido.status = null;
+        this.pending.push({ family: 'envido', by });
+        return ok('canto');
+      }
+      case 'truco': {
+        if (top && top.family === 'envido') return no('Primero hay que responder el envido');
+        if (c.level !== this.truco.level + 1) return no(`${c.label} no corresponde ahora`);
+        if (this.truco.by === by) return no(`${c.label}: le toca subir al otro`);
+        const raisingNow = top && top.family === 'truco' && top.by !== by;
+        if (c.level > 1 && this.truco.status !== 'quiero' && !raisingNow) return no(`Para ${c.label.toLowerCase()} primero tiene que haber un quiero`);
+        if (raisingNow) this.pending.pop();
+        this.truco = { level: c.level, status: null, by };
+        this.pending.push({ family: 'truco', by });
+        return ok('canto');
+      }
+      case 'flor':
+        if (!this.flor) return no('Se juega sin flor');
+        if (this.flored[by]) return no('La flor ya está cantada');
+        if (new Set(this.dealt[by].map((k) => k.suit)).size !== 1) return no('No tenés flor');
+        this.flored[by] = true; this.envido.closed = true; this.addPoints(by, 3);
+        return ok('canto', [{ type: 'flor', by, points: 3 }]);
+      case 'mazo': {
+        // irse al mazo: el otro se lleva lo que vale el truco en ese momento (como un "no quiero" si estaba pendiente)
+        const pts = this.truco.status === 'quiero' ? this.truco.level + 1 : Math.max(1, this.truco.level);
+        return ok('aviso', [this.endHand(OTHER[by], pts, 'mazo')]);
+      }
+    }
+    return no('');
+  }
+}
+
+/* ---- Computadora rival: tres niveles, y a veces miente ------------------------
+   fácil: juega casi al azar y canta poco · normal: razonable · difícil: cuenta lo que ya se vio y miente con criterio */
+const Bot = {
+  level: 'normal',
+  // qué tan seguido miente (canta truco o quiere sin cartas)
+  bluffRate() { return { 'fácil': 0.04, normal: 0.12, 'difícil': 0.2 }[this.level] ?? 0.12; },
+  strength(game) {   // 0..1: fuerza de las cartas que le quedan + bazas ganadas
+    const cards = game.hands.rival.concat(game.current.rival ? [game.current.rival] : []);
+    const top = cards.length ? Math.max(...cards.map(trucoRank)) : 0;
+    const avg = cards.length ? cards.reduce((a, c) => a + trucoRank(c), 0) / cards.length : 0;
+    const won = game.bazas.filter((b) => b.winner === 'rival').length, lost = game.bazas.filter((b) => b.winner === 'yo').length;
+    let s = top / 14 * 0.55 + avg / 14 * 0.25 + won * 0.25 - lost * 0.25;
+    // en difícil, si ya ve tu carta en la mesa, sabe si le gana o no
+    if (this.level === 'difícil' && game.current.yo) {
+      const r = trucoRank(game.current.yo), beats = cards.some((c) => trucoRank(c) > r);
+      s += beats ? 0.12 : -0.18;
+    }
+    return Math.min(1, Math.max(0, s));
+  },
+  // Respuesta a un canto pendiente del jugador
+  respond(game, rng = Math.random) {
+    const top = game.pending[game.pending.length - 1];
+    if (!top || top.by === 'rival') return null;
+    const easy = this.level === 'fácil', hard = this.level === 'difícil';
+    if (top.family === 'envido') {
+      const pts = envidoPoints(game.dealt.rival), ch = game.envido.chain;
+      if (easy) return pts >= 26 || rng() < 0.3 ? 'quiero' : 'noquiero';
+      if (pts >= 33 && !ch.includes('falta') && rng() < 0.5) return 'falta';
+      if (pts >= 31 && !ch.includes('real') && !ch.includes('falta') && rng() < 0.6) return 'real';
+      // envido-envido: sube con el mismo canto mientras se pueda (dos envidos como mucho, y nunca después del real)
+      if (pts >= 29 && ch.filter((k) => k === 'envido').length < 2 && !ch.includes('real') && !ch.includes('falta') && rng() < 0.45) return 'envido';
+      if (pts >= 27) return 'quiero';
+      if (pts >= 24) return rng() < (hard ? 0.55 : 0.45) ? 'quiero' : 'noquiero';
+      return rng() < (hard ? 0.12 : 0.08) ? 'quiero' : 'noquiero';
+    }
+    // "el envido está primero": si le cantan truco en la primera, puede cantar envido antes de contestar
+    if (!easy && game.envidoOpenFor('rival') && !game.envido.chain.length) {
+      const pts = envidoPoints(game.dealt.rival);
+      if (pts >= 31 && rng() < 0.5) return 'real';
+      if (pts >= 27 && rng() < 0.7) return 'envido';
+    }
+    const s = this.strength(game), next = ['retruco', 'vale4'][game.truco.level - 1];
+    if (easy) return s > 0.4 || rng() < 0.3 ? 'quiero' : 'noquiero';
+    if (next && s > 0.82 && rng() < 0.55) return next;
+    if (next && s < 0.35 && rng() < this.bluffRate() * 0.6) return next;   // mentira: sube sin nada
+    if (s > 0.5) return 'quiero';
+    return rng() < 0.15 + this.bluffRate() * 0.5 ? 'quiero' : 'noquiero';   // a veces se arriesga
+  },
+  // Antes de tirar, a veces canta (y a veces miente)
+  maybeSing(game, rng = Math.random) {
+    if (game.pending.length) return null;
+    const easy = this.level === 'fácil';
+    if (game.envidoOpenFor('rival') && !game.envido.chain.length) {
+      const pts = envidoPoints(game.dealt.rival);
+      if (!easy && pts >= 31 && rng() < 0.55) return 'real';
+      if (pts >= (easy ? 29 : 27) && rng() < (easy ? 0.35 : 0.6)) return 'envido';
+      if (!easy && pts <= 21 && rng() < this.bluffRate() * 0.5) return 'envido';   // mentira en el envido
+    }
+    const s = this.strength(game);
+    if (game.truco.level === 0 && s > 0.72 && rng() < (easy ? 0.2 : 0.4)) return 'truco';
+    if (game.truco.level === 0 && s < 0.4 && rng() < this.bluffRate()) return 'truco';   // mentira en el truco
+    if (game.truco.status === 'quiero' && game.truco.by === 'yo' && game.truco.level < 3 && s > 0.88 && rng() < 0.35) return ['retruco', 'vale4'][game.truco.level - 1];
+    return null;
+  },
+  // Tantos del envido querido: la mano siempre los dice; el pie solo si gana (si no, "son buenas")
+  declare(game) {
+    const d = game.declare; if (!d) return null;
+    if (d.step === 0) return 'tantos';
+    const mine = d.pts.rival, theirs = typeof d.said[d.order[0]] === 'number' ? d.said[d.order[0]] : d.pts[d.order[0]];
+    return mine > theirs ? 'tantos' : 'buenas';
+  },
+  choosePlay(game, rng = Math.random) {
+    const hand = game.hands.rival.slice().sort((a, b) => trucoRank(a) - trucoRank(b));
+    if (this.level === 'fácil' && rng() < 0.5) return hand[Math.floor(rng() * hand.length)].id;   // a veces tira cualquiera
+    const mine = game.current.yo;
+    if (mine) {
+      const r = trucoRank(mine);
+      const winners = hand.filter((c) => trucoRank(c) > r);
+      if (winners.length) return winners[0].id;                 // gana con la más barata
+      const tie = hand.find((c) => trucoRank(c) === r);
+      if (tie && game.bazas.some((b) => b.winner === 'rival')) return tie.id;   // parda si ya tiene una ganada
+      return hand[0].id;                                         // si no puede ganar, tira la más baja
+    }
+    if (game.bazas.length === 0) return hand[Math.floor((hand.length - 1) / 2)].id;   // abre con una del medio
+    const last = game.bazas[game.bazas.length - 1];
+    return (last.winner === 'rival' ? hand[0] : hand[hand.length - 1]).id;
+  },
+};
+
+// Frases del rival: se elige una al azar; la primera palabra siempre deja claro el canto
+const FRASES = {
+  truco: ['¡Truco!', '¡Truco! A ver qué tenés…', '¡Truco, y no me mirés así!', '¡Truco, che!'],
+  retruco: ['¡Quiero retruco!', '¡Quiero retruco, compañero!', '¡Quiero retruco! ¿Y ahora?'],
+  vale4: ['¡Quiero vale cuatro!', '¡Quiero vale cuatro y que se pudra!', '¡Vale cuatro, dale!'],
+  envido: ['Envido', 'Envido… ¿qué decís?', 'Envido, a ver'],
+  real: ['Real envido', '¡Real envido!', 'Real envido, mirá vos'],
+  falta: ['¡Falta envido!', '¡Falta envido, a todo o nada!'],
+  quiero: ['¡Quiero!', 'Quiero, a ver qué traés', 'Quiero, dale', '¡Quiero, vamos!'],
+  noquiero: ['No quiero', 'No quiero, andá nomás', 'Ni loco, no quiero', 'No quiero… esta vez'],
+  mazo: ['Me voy al mazo', 'Al mazo, esta no es mía'],
+  buenas: ['Son buenas', 'Son buenas, son buenas…', 'Son buenas, qué le vamos a hacer'],
+  ganaMano: ['¡Esa es mía!', '¡Adentro!', 'Así se juega, pibe', '¡Vamos todavía!'],
+  pierdeMano: ['Bien jugado…', 'Me agarraste', 'La próxima es mía', 'Uh, se me escapó'],
+};
+const frase = (k, rng = Math.random) => { const l = FRASES[k]; return l ? l[Math.floor(rng() * l.length)] : null; };
+
+if (typeof module !== 'undefined') module.exports = { makeDeck, shuffle, trucoRank, envidoPoints, handWinner, TrucoGame, Bot, CANTO_INFO, OTHER, FRASES, frase };
