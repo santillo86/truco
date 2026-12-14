@@ -274,6 +274,8 @@ const deckMesh = new THREE.Group(); scene.add(deckMesh);
 }
 // El mazo queda a la derecha del que repartió: así se ve quién da la próxima (reparte el pie; la próxima, el otro)
 const DECK_SPOT = { yo: { x: 0.3, z: -0.07, yaw: 0.35 }, rival: { x: -0.3, z: -0.23, yaw: 0.35 + Math.PI } };
+// delante de cada uno, donde se mezcla y se reparte (vos lo ves abajo, en primera persona; el rival, enfrente)
+const DECK_FRONT = { yo: { x: 0, z: 0.035, yaw: 0 }, rival: { x: 0, z: -0.22, yaw: Math.PI } };
 const deckState = { x: DECK_POS.x, z: DECK_POS.z, yaw: 0.35, dealer: null };
 const deckTopPose = (k = 0) => ({ pos: new V3(deckState.x, 0.0095 + k * 0.0004, deckState.z), quat: qFlatDown(-deckState.yaw) });
 
@@ -397,15 +399,17 @@ const Rig = {
     flyTo(c, new V3(s.x + (Math.random() - 0.5) * 0.012, REST_Y + 0.0012 * ++rig.order, s.z + (Math.random() - 0.5) * 0.01), qFlatUp(yaw), { speed: 1.1, onLand });
   },
   // Reparto: mis cartas salen del mazo hacia mi lado; las del rival, hacia el suyo
+  // se reparte de a una, empezando por el mano (el que no da)
   deal(myDefs) {
     rig.heldId = null;
+    const meFirst = deckState.dealer !== 'yo', dMe = meFirst ? 0.2 : 0.42, dRival = meFirst ? 0.42 : 0.2;
     rig.cards.forEach((c, k) => {
       setFace(c, myDefs[k]); const p = deckTopPose(k); c.pos.copy(p.pos); c.quat.copy(p.quat); c.vel.set(0, 0, 0);
-      c.sel = false; c.anim = null; c.root.visible = true; c.mode = 'espera'; c.delay = 0.15 + k * 0.36;
+      c.sel = false; c.anim = null; c.root.visible = true; c.mode = 'espera'; c.delay = dMe + k * 0.44;
     });
     rig.rival.forEach((c, k) => {
       const p = deckTopPose(k); c.pos.copy(p.pos); c.quat.copy(p.quat); c.vel.set(0, 0, 0); c.anim = null;
-      c.root.visible = true; c.mode = 'reparto-rival'; c.delay = 0.33 + k * 0.36;
+      c.root.visible = true; c.mode = 'reparto-rival'; c.delay = dRival + k * 0.44;
     });
   },
   gather() { rig.order = 0; for (const c of allCards()) if (c.root.visible) { c.mode = 'recoger'; c.anim = null; c.sel = false; } rig.heldId = null; },
@@ -1428,7 +1432,7 @@ const Turn = {
   actor() { return game.actor(); },
   reset() { this.who = null; this.sync(); },
   sync() { const a = this.actor(); if (a !== this.who) { this.who = a; this.left = settings.turnSeconds; this.expired = false; if (UI.started) this.render(); } },
-  dealing() { return rig.cards.some((c) => c.mode === 'espera' || c.mode === 'recoger'); },
+  dealing() { return !!Shuffle.anim || rig.cards.some((c) => c.mode === 'espera' || c.mode === 'recoger'); },   // mezclando o repartiendo: el reloj no corre
   update(dt) {
     if (!UI.started || Practice.on) return;
     this.sync();                                                             // cada cuadro: nunca queda desactualizado
@@ -1446,7 +1450,7 @@ const Turn = {
     prog.style.strokeDasharray = `${L}`; prog.style.strokeDashoffset = `${L * (1 - (this.who ? f : 0))}`;
     arc.classList.toggle('low', low); arc.classList.toggle('rival', this.who === 'rival');
     arc.classList.toggle('dim', rig.fan.visible && rig.cards.some((c) => c.mode === 'mano' || c.mode === 'sostenida'));   // no tapar tu mano
-    $('turnWho').textContent = Director.paused ? 'En pausa' : !this.who ? (game.over ? 'Fin de la partida' : 'Repartiendo')
+    $('turnWho').textContent = Director.paused ? 'En pausa' : !this.who || Shuffle.anim ? (game.over ? 'Fin de la partida' : Shuffle.anim ? 'Mezclando' : 'Repartiendo')
       : dec ? (this.who === 'yo' ? 'Tus tantos' : 'Sus tantos')
       : top ? (this.who === 'yo' ? 'Respondé' : 'Responde él')
       : (this.who === 'yo' ? 'Tu turno' : 'Juega él');

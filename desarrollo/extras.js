@@ -90,11 +90,12 @@ const Shuffle = {
     this.packet = new THREE.Mesh(block.geometry, block.material); this.packet.rotation.x = -Math.PI / 2; this.packet.castShadow = true;
     this.packet.scale.set(1.001, 1.001, 0.45); this.packet.visible = false; deckMesh.add(this.packet); this.h = blockH;
   },
-  // dealer: quién reparte (el pie); el mazo va a su derecha. cutter: quién corta (el otro, que es mano). done: al terminar
+  // En primera persona: el que reparte (el pie) trae el mazo delante suyo, mezcla, el otro (mano) corta,
+  // reparte desde ahí y al final deja el mazo a su derecha. done: se llama cuando hay que repartir
   play(cutter, done, dealer = OTHER[cutter]) {
-    this.ensure();
-    const to = DECK_SPOT[dealer];
-    const move = deckState.dealer !== dealer ? { from: { x: deckState.x, z: deckState.z, yaw: deckState.yaw }, to, t: 0 } : null;
+    this.ensure(); this.slide = null;
+    const to = DECK_FRONT[dealer], far = Math.hypot(deckState.x - to.x, deckState.z - to.z) > 0.005;
+    const move = far ? { from: { x: deckState.x, z: deckState.z, yaw: deckState.yaw }, to, t: 0 } : null;
     deckState.dealer = dealer;
     const tops = deckMesh.userData.tops; tops.forEach((t) => (t.visible = false));
     this.packet.visible = true; this.packet.position.set(0, this.h * 0.55, 0); deckMesh.userData.block.scale.z = 0.55;   // el mazo queda partido en dos
@@ -106,15 +107,27 @@ const Shuffle = {
     if (this.anim?.waitCut) setTimeout(() => { if (this.anim?.phase === 'espera') UI.hint('Cortá el mazo: tocalo (o esperá un momento).', 2600); }, 1150);
   },
   cutNow() { if (this.anim && this.anim.phase === 'espera') { this.anim.phase = 'corte'; this.anim.t = 0; Sound.pick(); } },
+  // desliza el mazo de m.from a m.to (con un pequeño levante); true al llegar
+  glide(m, t, T) {
+    const k = easeInOutCubic(clamp(t / T, 0, 1));
+    let dy = m.to.yaw - m.from.yaw; if (Math.abs(dy) > Math.PI) dy -= Math.sign(dy) * 2 * Math.PI;
+    deckState.x = m.from.x + (m.to.x - m.from.x) * k; deckState.z = m.from.z + (m.to.z - m.from.z) * k; deckState.yaw = m.from.yaw + dy * k;
+    deckMesh.position.set(deckState.x, Math.sin(k * Math.PI) * 0.01, deckState.z); deckMesh.rotation.y = deckState.yaw;
+    if (t < T) return false;
+    deckState.yaw = m.to.yaw; deckMesh.rotation.y = m.to.yaw; deckMesh.position.y = 0; return true;
+  },
+  dealingOut() { return [...rig.cards, ...rig.rival].some((c) => c.mode === 'espera' || (c.mode === 'reparto-rival' && c.delay > 0)); },
   update(dt) {
+    const sl = this.slide;
+    if (sl) {                                          // esperar a que salga la última carta y dejar el mazo a la derecha
+      if (!sl.move) { if (this.dealingOut()) return; sl.move = { from: { x: deckState.x, z: deckState.z, yaw: deckState.yaw }, to: DECK_SPOT[sl.dealer] }; sl.t = 0; }
+      sl.t += dt; if (this.glide(sl.move, sl.t, 0.75)) this.slide = null;
+      return;
+    }
     const a = this.anim; if (!a) return; a.t += dt;
     const P = this.packet, H = this.h, side = 0.07;
-    if (a.phase === 'mover') {                         // el mazo pasa a la derecha del que reparte ahora
-      const m = a.move, k = easeInOutCubic(clamp(a.t / 0.8, 0, 1));
-      let dy = m.to.yaw - m.from.yaw; if (Math.abs(dy) > Math.PI) dy -= Math.sign(dy) * 2 * Math.PI;
-      deckState.x = m.from.x + (m.to.x - m.from.x) * k; deckState.z = m.from.z + (m.to.z - m.from.z) * k; deckState.yaw = m.from.yaw + dy * k;
-      deckMesh.position.set(deckState.x, Math.sin(k * Math.PI) * 0.012, deckState.z); deckMesh.rotation.y = deckState.yaw;
-      if (a.t >= 0.8) { deckState.yaw = m.to.yaw; deckMesh.rotation.y = m.to.yaw; deckMesh.position.y = 0; a.phase = 'mezcla'; a.t = 0; this.startShuffleSound(); }
+    if (a.phase === 'mover') {                         // el que reparte se trae el mazo adelante
+      if (this.glide(a.move, a.t, 0.9)) { a.phase = 'mezcla'; a.t = 0; this.startShuffleSound(); }
       return;
     }
     if (a.phase === 'mezcla') {                       // tres pasadas: el paquete sale de costado y vuelve
@@ -129,8 +142,9 @@ const Shuffle = {
       P.position.set(-out * 0.05, H * 0.55 + Math.sin(Math.min(1, s * 2.2) * Math.PI) * 0.02, dir * out * 0.075); P.rotation.z = -out * 0.1;
       if (s >= 1) {
         P.visible = false; deckMesh.userData.block.scale.z = 1; deckMesh.userData.tops.forEach((t) => (t.visible = true));
-        const fn = a.done; this.anim = null; if (a.cutter === 'rival' && !Net.role) RivalCard.set('Cortó el mazo', false, 1200);
+        const fn = a.done, dealer = deckState.dealer; this.anim = null; if (a.cutter === 'rival' && !Net.role) RivalCard.set('Cortó el mazo', false, 1200);
         fn && fn();
+        this.slide = { dealer, t: 0, move: null };   // terminado el reparto, el mazo va a la derecha del que dio
       }
     }
   },
