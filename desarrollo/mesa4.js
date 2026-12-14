@@ -64,7 +64,8 @@ const Mesa4 = {
     if (dealer !== 'yo') this.say(dealer, 'Mezclo yo…', 2600);
     Shuffle.play(cutter, () => {
       this.deal(); renderCantos(); Turn.reset();
-      UI.hint(game.manoSeat === 'yo' ? `Sos mano: empezás vos. Dio ${NAME4[dealer]}.` : `Es mano ${NAME4[game.manoSeat]}. ${dealer === 'yo' ? 'Diste vos.' : `Dio ${NAME4[dealer]}.`}`, 3200);
+      const pies = game.pies().map((p) => (p === 'yo' ? 'vos' : NAME4[p])).join(' y ');
+      UI.hint(`${game.manoSeat === 'yo' ? 'Sos mano: empezás vos.' : `Es mano ${NAME4[game.manoSeat]}.`} ${dealer === 'yo' ? 'Diste vos.' : `Dio ${NAME4[dealer]}.`} En la primera cantan los pies: ${pies}.`, 4200);
       this.nextTimer = setTimeout(() => { this.senas(); this.afterChange(); }, 2900);
     }, dealer);
   },

@@ -180,3 +180,13 @@ test('la IA solo propone acciones legales (cientos de partidas, cinco niveles)',
   }
   assert.strictEqual(illegal, 0, `acciones ilegales: ${illegal} de ${decisions}`);
 });
+
+test('de a 4: en la primera solo cantan los pies; desde la segunda, cualquiera', () => {
+  const { TrucoGame4, nextSeat } = require('./engine4.js');
+  for (let i = 0; i < 200; i++) {
+    const g = new TrucoGame4({ rng: seeded(700 + i) }), order = [0, 1, 2, 3].map((k) => nextSeat(g.manoSeat, k));
+    assert.deepStrictEqual(g.pies(), order.slice(2));
+    for (const s of order.slice(0, 2)) { assert.ok(!g.sing('truco', s).ok); assert.ok(!g.sing('envido', s).ok); }
+    assert.ok(g.sing('truco', order[2 + (i % 2)]).ok);
+  }
+});

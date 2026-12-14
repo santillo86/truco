@@ -1498,8 +1498,15 @@ class TrucoGame4 {
   get mano() { return this.manoSeat; }
   get bazaIndex() { return this.bazas.length; }
   canPlay(s) { return !this.over && !this.handOver && !this.declare && this.pending.length === 0 && this.turn === s; }
-  // quién contesta un canto: por tu pareja contestás vos; por la otra, el primero de ellos después del que cantó
-  responder(top) { const t = top.by === 'yo' ? 'rival' : 'yo'; return t === 'yo' ? 'yo' : nextSeat(top.seat); }
+  // Los pies: el último de cada pareja en jugar la primera. En la primera, solo ellos cantan (truco y envido);
+  // los demás se comunican con señas. Desde la segunda, canta cualquiera.
+  pies() { return [nextSeat(this.manoSeat, 2), nextSeat(this.manoSeat, 3)]; }
+  canStart(s) { return this.bazas.length > 0 || this.pies().includes(s); }
+  // quién contesta un canto: por tu pareja contestás vos; por la otra, en la primera su pie, después el primero de ellos tras el que cantó
+  responder(top) {
+    const t = top.by === 'yo' ? 'rival' : 'yo'; if (t === 'yo') return 'yo';
+    return this.bazas.length === 0 ? this.pies().find((p) => TEAM4[p] === t) : nextSeat(top.seat);
+  }
   actor() {
     if (this.over || this.handOver) return null;
     if (this.declare) return this.declare.order[this.declare.step];
@@ -1603,6 +1610,7 @@ class TrucoGame4 {
         if (raising && top.by === by) return no('Esperá la respuesta');
         if (!raising) {
           if (!this.envidoOpenFor(s)) return no(this.envido.closed ? 'El envido ya se jugó' : 'El envido ya no corresponde');
+          if (!this.canStart(s)) return no('En la primera solo cantan los pies (el último de cada pareja)');
           if (top && top.family === 'truco' && top.by === by) return no('Esperá la respuesta');
         }
         const ch = this.envido.chain;
@@ -1620,6 +1628,7 @@ class TrucoGame4 {
         if (this.truco.by === by) return no(`${c.label}: le toca subir a la otra pareja`);
         const raisingNow = top && top.family === 'truco' && top.by !== by;
         if (c.level > 1 && this.truco.status !== 'quiero' && !raisingNow) return no(`Para ${c.label.toLowerCase()} primero tiene que haber un quiero`);
+        if (!raisingNow && !this.canStart(s)) return no('En la primera solo cantan los pies (el último de cada pareja)');
         if (raisingNow) this.pending.pop();
         this.truco = { level: c.level, status: null, by };
         this.pending.push({ family: 'truco', by, seat: s });
@@ -4706,7 +4715,8 @@ const Mesa4 = {
     if (dealer !== 'yo') this.say(dealer, 'Mezclo yo…', 2600);
     Shuffle.play(cutter, () => {
       this.deal(); renderCantos(); Turn.reset();
-      UI.hint(game.manoSeat === 'yo' ? `Sos mano: empezás vos. Dio ${NAME4[dealer]}.` : `Es mano ${NAME4[game.manoSeat]}. ${dealer === 'yo' ? 'Diste vos.' : `Dio ${NAME4[dealer]}.`}`, 3200);
+      const pies = game.pies().map((p) => (p === 'yo' ? 'vos' : NAME4[p])).join(' y ');
+      UI.hint(`${game.manoSeat === 'yo' ? 'Sos mano: empezás vos.' : `Es mano ${NAME4[game.manoSeat]}.`} ${dealer === 'yo' ? 'Diste vos.' : `Dio ${NAME4[dealer]}.`} En la primera cantan los pies: ${pies}.`, 4200);
       this.nextTimer = setTimeout(() => { this.senas(); this.afterChange(); }, 2900);
     }, dealer);
   },
