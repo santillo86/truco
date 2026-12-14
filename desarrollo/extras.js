@@ -90,19 +90,33 @@ const Shuffle = {
     this.packet = new THREE.Mesh(block.geometry, block.material); this.packet.rotation.x = -Math.PI / 2; this.packet.castShadow = true;
     this.packet.scale.set(1.001, 1.001, 0.45); this.packet.visible = false; deckMesh.add(this.packet); this.h = blockH;
   },
-  // cutter: quién corta ('yo' | 'rival'). done: se llama al terminar
-  play(cutter, done) {
+  // dealer: quién reparte (el pie); el mazo va a su derecha. cutter: quién corta (el otro, que es mano). done: al terminar
+  play(cutter, done, dealer = OTHER[cutter]) {
     this.ensure();
+    const to = DECK_SPOT[dealer];
+    const move = deckState.dealer !== dealer ? { from: { x: deckState.x, z: deckState.z, yaw: deckState.yaw }, to, t: 0 } : null;
+    deckState.dealer = dealer;
     const tops = deckMesh.userData.tops; tops.forEach((t) => (t.visible = false));
     this.packet.visible = true; this.packet.position.set(0, this.h * 0.55, 0); deckMesh.userData.block.scale.z = 0.55;   // el mazo queda partido en dos
-    this.anim = { t: 0, phase: 'mezcla', cutter, done, waitCut: cutter === 'yo' && !Net.role && !Practice.on, cutAt: null };
+    this.anim = { t: 0, phase: move ? 'mover' : 'mezcla', move, cutter, done, waitCut: cutter === 'yo' && !Net.role && !Practice.on, cutAt: null };
+    if (!move) this.startShuffleSound();
+  },
+  startShuffleSound() {
     Sound.sweep(); setTimeout(() => Sound.sweep(), 380); setTimeout(() => Sound.sweep(), 760);
-    if (this.anim.waitCut) setTimeout(() => { if (this.anim?.phase === 'espera') UI.hint('Cortá el mazo: tocalo (o esperá un momento).', 2600); }, 1150);
+    if (this.anim?.waitCut) setTimeout(() => { if (this.anim?.phase === 'espera') UI.hint('Cortá el mazo: tocalo (o esperá un momento).', 2600); }, 1150);
   },
   cutNow() { if (this.anim && this.anim.phase === 'espera') { this.anim.phase = 'corte'; this.anim.t = 0; Sound.pick(); } },
   update(dt) {
     const a = this.anim; if (!a) return; a.t += dt;
     const P = this.packet, H = this.h, side = 0.07;
+    if (a.phase === 'mover') {                         // el mazo pasa a la derecha del que reparte ahora
+      const m = a.move, k = easeInOutCubic(clamp(a.t / 0.8, 0, 1));
+      let dy = m.to.yaw - m.from.yaw; if (Math.abs(dy) > Math.PI) dy -= Math.sign(dy) * 2 * Math.PI;
+      deckState.x = m.from.x + (m.to.x - m.from.x) * k; deckState.z = m.from.z + (m.to.z - m.from.z) * k; deckState.yaw = m.from.yaw + dy * k;
+      deckMesh.position.set(deckState.x, Math.sin(k * Math.PI) * 0.012, deckState.z); deckMesh.rotation.y = deckState.yaw;
+      if (a.t >= 0.8) { deckState.yaw = m.to.yaw; deckMesh.rotation.y = m.to.yaw; deckMesh.position.y = 0; a.phase = 'mezcla'; a.t = 0; this.startShuffleSound(); }
+      return;
+    }
     if (a.phase === 'mezcla') {                       // tres pasadas: el paquete sale de costado y vuelve
       const k = (a.t % 0.38) / 0.38, swing = Math.sin(k * Math.PI);
       P.position.set(swing * side, H * 0.55 + swing * 0.006, swing * 0.006); P.rotation.z = swing * 0.18;
@@ -110,7 +124,7 @@ const Shuffle = {
     } else if (a.phase === 'espera') {                // esperás para cortar vos; si no, corta solo
       if (a.t > 2.6) { a.phase = 'corte'; a.t = 0; }
     } else if (a.phase === 'corte') {                 // el pie levanta la mitad de arriba, la apoya al lado y se completa
-      const dir = a.cutter === 'yo' ? 1 : -1, s = clamp(a.t / 0.9, 0, 1);
+      const flip = Math.cos(deckState.yaw) < 0 ? -1 : 1, dir = (a.cutter === 'yo' ? 1 : -1) * flip, s = clamp(a.t / 0.9, 0, 1);   // hacia el que corta
       const out = s < 0.45 ? easeInOutCubic(s / 0.45) : s < 0.6 ? 1 : 1 - easeInOutCubic((s - 0.6) / 0.4);
       P.position.set(-out * 0.05, H * 0.55 + Math.sin(Math.min(1, s * 2.2) * Math.PI) * 0.02, dir * out * 0.075); P.rotation.z = -out * 0.1;
       if (s >= 1) {

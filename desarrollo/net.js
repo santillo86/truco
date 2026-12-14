@@ -3,13 +3,16 @@
    El que crea la sala ("anfitrión") arbitra la partida con el mismo motor de siempre.
    Al invitado le llega solo lo que le corresponde ver: sus cartas y lo que está a la vista.
    ========================================================================== */
+// una función que se ejecuta una sola vez: cuando la llaman o, si nadie la llama, a los ms indicados
+const once = (fn, ms) => { let done = false; const run = () => { if (done) return; done = true; fn(); }; if (ms) setTimeout(run, ms); return run; };
+setInterval(() => Net.heartbeat(), 1500);
 const sw = (p) => (p === 'yo' ? 'rival' : p === 'rival' ? 'yo' : p);
 const swapPair = (o) => (o ? { yo: o.rival, rival: o.yo } : o);
 const swapKeys = (o) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [sw(k), v]));
 
 const Net = {
   role: null, peer: null, conn: null, bc: null, room: null, connected: false, started: false,
-  outbox: [], pendingPlay: null, remoteLm: null, remoteCards: 0, remoteHasVideo: false, lastLm: 0, mic: null, lost: false,
+  outbox: [], pendingPlay: null, pendingAt: 0, seq: 0, lastSeq: -1, remoteLm: null, remoteCards: 0, remoteHasVideo: false, lastLm: 0, mic: null, lost: false,
   remoteVideo: document.getElementById('remoteVideo'),
   PREFIX: 'truco-gestual-sala-',
   newCode() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 5; i++) s += A[Math.floor(Math.random() * A.length)]; return s; },
@@ -93,8 +96,10 @@ const Net = {
   act(m) { this.send({ t: 'act', ...m }); },
   reject(m, reason) { this.send({ t: 'reject', a: m.a, id: m.id, reason }); this.flush(); },
   queue(events) { if (this.role === 'host') this.outbox.push(...events); },
-  flush() { if (this.role !== 'host' || !this.started) return; const ev = this.outbox.map((e) => this.swapEvent(e)); this.outbox = []; this.send({ t: 'state', s: this.viewFor(), ev }); },
-  sendDeal() { if (this.role !== 'host' || !this.started) return; this.outbox = []; this.send({ t: 'deal', s: this.viewFor() }); },
+  flush() { if (this.role !== 'host' || !this.started) return; const ev = this.outbox.map((e) => this.swapEvent(e)); this.outbox = []; this.send({ t: 'state', seq: ++this.seq, s: this.viewFor(), ev }); },
+  sendDeal() { if (this.role !== 'host' || !this.started) return; this.outbox = []; this.send({ t: 'deal', seq: ++this.seq, s: this.viewFor() }); },
+  // cada 1,5 s el anfitrión repite el estado: si algún mensaje se demoró o se perdió, el invitado se corrige solo
+  heartbeat() { if (this.role === 'host' && this.started && this.connected && !this.outbox.length) this.send({ t: 'sync', seq: this.seq, s: this.viewFor() }); },
 
   /* ---- lo que ve el invitado: todo dado vuelta (su "yo" es nuestro "rival") y sin nuestras cartas ---- */
   viewFor() {
@@ -137,8 +142,10 @@ const Net = {
         break;
       case 'callMe': { const st = this.localStream(); if (st && this.peer && this.conn) this.attachCall(this.peer.call(this.conn.peer, st)); break; }
       case 'newGame': Anotador.reset(); $('final').classList.remove('show'); History.startGame(); Director.overShown = null; break;
-      case 'deal': this.started = true; this.onDeal(m); break;
-      case 'state': this.started = true; this.onState(m); break;
+      case 'deal': if (m.seq <= this.lastSeq) break; this.lastSeq = m.seq; this.started = true; this.onDeal(m); break;
+      case 'state': if (m.seq <= this.lastSeq) break; this.lastSeq = m.seq; this.started = true; this.onState(m); break;
+      case 'sync': if (m.seq < this.lastSeq || !this.started) break; this.lastSeq = m.seq; this.applyState(m.s); renderCantos(); renderTantos(); Turn.sync(); break;
+      case 'resync': if (this.role === 'host') this.flush(); break;
       case 'act': if (this.role === 'host') Director.remoteAct(m); break;
       case 'reject':
         UI.hint(m.reason || 'No se pudo', 2400);
@@ -153,14 +160,21 @@ const Net = {
   onDeal(m) {
     Object.assign(game, m.s); this.pendingPlay = null;
     clearTimeout(Director.nextTimer); machine.reset(); renderCantos(); Turn.reset(); Director.overShown = null;
-    Shuffle.play(game.mano === 'yo' ? 'rival' : 'yo', () => {
+    Shuffle.play(game.mano, () => {
       Rig.deal(game.hands.yo); renderCantos(); Turn.reset();
-      UI.hint(game.mano === 'yo' ? 'Sos mano: empezás vos.' : 'Es mano tu amigo: empieza él.', 2600);
+      UI.hint(game.mano === 'yo' ? 'Sos mano: empezás vos. Repartió tu amigo.' : 'Es mano tu amigo: empieza él. Repartiste vos.', 3000);
       setTimeout(() => Director.afterChange(), 1700);
     });
   },
+  // aplica el estado y arregla lo que no coincida (una carta que quedó en la mesa pero sigue en tu mano)
+  applyState(st) {
+    Object.assign(game, st);
+    const inHand = new Set(game.hands.yo.map((c) => c.id));
+    for (const c of rig.cards) if (inHand.has(c.id) && (c.mode === 'jugada' || c.mode === 'vuelo') && c.id !== this.pendingPlay) { c.mode = rig.fan.visible ? 'mano' : 'mesa'; c.anim = null; c.scale = 1; }
+    if (this.pendingPlay && !inHand.has(this.pendingPlay)) this.pendingPlay = null;
+  },
   onState(m) {
-    Object.assign(game, m.s);
+    this.applyState(m.s);
     const rest = []; let anim = null;
     for (const ev of m.ev || []) {
       if (ev.type === 'played') {
@@ -171,7 +185,7 @@ const Net = {
         }
       } else if (ev.type === 'canto') {
         if (ev.by === 'rival') {
-          RivalCard.set(ev.kind === 'respuesta' ? ev.label : `¡${ev.label}!`, true, 3600); Voice.hearRemote([ev.key]);
+          RivalCard.set(ev.kind === 'respuesta' ? ev.label : `¡${ev.label}!`, true, 3600); Voice.hearRemote([ev.key]); Banner.canto('rival', ev);
           ev.kind === 'respuesta' ? Sound.pick() : Sound.land(0.5);
           if (ev.kind === 'canto') UI.hint('Te toca responder: “quiero” o “no quiero”.', 3000);
         }
@@ -180,11 +194,13 @@ const Net = {
     if (anim) {
       Director.rivalBusy = true; Turn.sync();
       RivalCard.set(`Jugó ${cardName(anim.card)}`, false); RivalCard.last = `Jugó ${cardName(anim.card)}`;
-      Rig.throwRival(anim.card, anim.col, () => { Director.rivalBusy = false; Director.handle(rest); Director.afterChange(); });
+      Rig.throwRival(anim.card, anim.col, once(() => { Director.rivalBusy = false; Director.handle(rest); Director.afterChange(); }, 3000));
     } else { Director.handle(rest); Director.afterChange(); }
   },
   // la mano que sostiene las cartas, para dibujar los dorsos sobre el video del otro
   tick(now) {
+    // si el anfitrión no confirmó tu carta en 4 s, se pide el estado de nuevo
+    if (this.role === 'guest' && this.pendingPlay && performance.now() - this.pendingAt > 4000) { this.pendingAt = performance.now(); this.send({ t: 'resync' }); }
     if (!this.connected || now - this.lastLm < 70) return; this.lastLm = now;
     const lm = runtime.holderLm && performance.now() - (runtime.lastHolderWall || 0) < 400 ? runtime.holderLm.map((p) => ({ x: +p.x.toFixed(3), y: +p.y.toFixed(3) })) : null;
     this.send({ t: 'lm', lm, n: rig.cards.filter((c) => c.mode === 'mano' || c.mode === 'mesa' || c.mode === 'sostenida').length });

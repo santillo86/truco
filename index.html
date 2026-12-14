@@ -266,6 +266,18 @@
   #cantoBanner small { display: block; font-size: 11px; letter-spacing: .22em; text-transform: uppercase; color: var(--ink-faint); }
   #cantoBanner b { display: block; font-family: var(--serif); font-weight: 400; font-size: 44px; line-height: 1.1; color: #f5d48a; margin-top: 4px; }
   #cantoBanner.resp b { font-size: 36px; color: var(--ink); }
+  #cantoBanner.big .plate { padding: 16px 54px 18px; border-color: rgba(227,180,90,.7); background: rgba(20, 15, 11, 0.86); }
+  #cantoBanner.big small { font-size: 13px; letter-spacing: .26em; color: var(--ink-dim); }
+  #cantoBanner.big b { font-size: clamp(56px, 7vw, 92px); line-height: 1.02; letter-spacing: .01em;
+    background: linear-gradient(180deg, #fff1c4, var(--gold1) 40%, var(--gold2)); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 3px 0 rgba(70,42,10,.55)); }
+  #cantoBanner.big[data-tone="yes"] b { background: linear-gradient(180deg, #e3ffe8, #8fe0a0 55%, #4fae66); -webkit-background-clip: text; background-clip: text; }
+  #cantoBanner.big[data-tone="no"] b { background: linear-gradient(180deg, #ffe1da, #ff9a88 55%, #d4584a); -webkit-background-clip: text; background-clip: text; }
+  #cantoState { position: fixed; top: 92px; left: 50%; transform: translateX(-50%); z-index: 4; display: none; padding: 7px 18px; border-radius: 999px; font-size: 14px; color: var(--ink);
+    background: rgba(20, 15, 11, .82); border: 1px solid rgba(227,180,90,.45); backdrop-filter: blur(10px); white-space: nowrap; box-shadow: 0 10px 26px rgba(0,0,0,.35); }
+  #cantoState.on { display: block; }
+  #cantoState b { font-family: var(--serif); font-weight: 700; font-size: 17px; letter-spacing: .05em; text-transform: uppercase; color: var(--gold1); margin-right: 4px; }
+  #cantoState.wait { border-color: var(--gold2); animation: stateGlow 1.4s ease-in-out infinite; }
+  @keyframes stateGlow { 50% { box-shadow: 0 0 0 4px rgba(227,180,90,.25), 0 10px 26px rgba(0,0,0,.35); } }
   #cantoUndo { display: none !important; }
 
   /* ---- Reloj en arco ---- */
@@ -387,6 +399,7 @@
     </div>
   </div>
 </div>
+<div id="cantoState" class="hud" role="status"></div>
 <div id="cantoBanner" role="status"><div class="plate"><small id="cantoWho">Cantaste</small><b id="cantoText">Truco</b></div><button id="cantoUndo">Anular</button></div>
 <section id="final" class="overlay"><div class="box"><h2 id="finalTitle">¡Ganaste!</h2><p id="finalScore">30 a 12</p><p id="finalStats" class="stats"></p><button id="newGameBtn" class="primary">Otra partida</button></div></section>
 <section id="lobby" class="overlay"><div class="box">
@@ -1836,7 +1849,10 @@ const deckMesh = new THREE.Group(); scene.add(deckMesh);
   deckMesh.add(contact, tight, block, ...tops); deckMesh.position.copy(DECK_POS); deckMesh.rotation.y = 0.35;
   deckMesh.userData = { block, tops, blockH, layer, blockGeo };
 }
-const deckTopPose = (k = 0) => ({ pos: new V3(DECK_POS.x, 0.0095 + k * 0.0004, DECK_POS.z), quat: qFlatDown(-0.35) });
+// El mazo queda a la derecha del que repartió: así se ve quién da la próxima (reparte el pie; la próxima, el otro)
+const DECK_SPOT = { yo: { x: 0.3, z: -0.07, yaw: 0.35 }, rival: { x: -0.3, z: -0.23, yaw: 0.35 + Math.PI } };
+const deckState = { x: DECK_POS.x, z: DECK_POS.z, yaw: 0.35, dealer: null };
+const deckTopPose = (k = 0) => ({ pos: new V3(deckState.x, 0.0095 + k * 0.0004, deckState.z), quat: qFlatDown(-deckState.yaw) });
 
 // Baraja: imágenes incluidas en el archivo (si faltan, se dibujan las ilustraciones propias)
 const CARD_IMG = {};
@@ -1948,7 +1964,10 @@ const Rig = {
   },
   // La carta del rival sale de su mano (en el video) y cae boca arriba de su lado
   throwRival(def, column, onLand) {
-    const c = rig.rival.find((k) => k.mode === 'oculta' || k.mode === 'en-mano-rival'); if (!c) return;
+    // cualquier carta del rival que no esté jugada (aunque todavía esté llegando del reparto); si no hay, igual sigue el juego
+    const c = rig.rival.find((k) => k.mode === 'en-mano-rival') || rig.rival.find((k) => ['oculta', 'reparto-rival'].includes(k.mode));
+    if (!c) { onLand && onLand(); return; }
+    c.delay = 0;
     setFace(c, def); c.root.visible = true;
     c.pos.copy(rivalHandWorld()); c.quat.copy(camera.quaternion).multiply(qAxis(AY, Math.PI));   // la vemos de dorso, como en su mano
     const s = SLOT('rival', column), yaw = Math.PI + (Math.random() - 0.5) * 0.4;
@@ -2344,7 +2363,7 @@ const Controller = {
       if (ev.type === 'hover') Rig.setHover(ev.cardId);
       else if (ev.type === 'grab') { Rig.grab(ev.cardId, ev.at); Sound.pick(); }
       else if (ev.type === 'throw') { Director.tryPlay(ev.cardId, ev.velocity, ev.mode); }
-      else if (ev.type === 'cancel') { Rig.cancel(ev.cardId); }
+      else if (ev.type === 'cancel') { Rig.cancel(ev.cardId); Coach.cancels++; }
     }
     if (input.present && busy() && !Mouse.dragging) Rig.updateHeld(input.pos, machine.velocity);
     // el abanico se abre solo cuando la OTRA mano se acerca
@@ -2567,13 +2586,20 @@ const NUM_SAY = (n) => ['cero', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis',
 const cardName = (d) => `${{ 1: 'el 1', 10: 'la sota', 11: 'el caballo', 12: 'el rey' }[d.value] || `el ${d.value}`} de ${d.suit}`.replace(/^el 1 de (espadas|bastos)$/, 'el ancho de $1');
 const Banner = {
   timer: 0,
-  show(text, who, { resp = false, undo = false, ms } = {}) {
+  show(text, who, { resp = false, undo = false, ms, big = false, tone = '' } = {}) {
     const b = $('cantoBanner'); $('cantoText').textContent = text; $('cantoWho').textContent = who;
-    b.classList.toggle('resp', resp); void undo;
+    b.classList.toggle('resp', resp && !big); b.classList.toggle('big', big); b.dataset.tone = tone; void undo;
     b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
     clearTimeout(this.timer); this.timer = setTimeout(() => b.classList.remove('show'), ms || (resp ? 2400 : 3600));
   },
   hide() { $('cantoBanner').classList.remove('show'); },
+  // cada canto o respuesta, de cualquiera de los dos, se anuncia grande en el medio
+  canto(by, r) {
+    const resp = r.kind === 'respuesta', other = Net.role ? 'tu amigo' : 'la compu';
+    const who = by === 'yo' ? (resp ? 'Respondiste' : 'Cantaste') : `${resp ? 'Respondió' : 'Cantó'} ${other}`;
+    const text = resp || r.kind === 'aviso' ? r.label : `¡${r.label}!`;
+    this.show(text, who, { big: true, tone: r.key === 'quiero' ? 'yes' : r.key === 'noquiero' || r.key === 'mazo' ? 'no' : '', ms: 2600 });
+  },
 };
 const snapGame = () => JSON.stringify({ scores: game.scores, truco: game.truco, envido: game.envido, pending: game.pending, log: game.log, over: game.over, handOver: game.handOver, flored: game.flored, declare: game.declare });
 
@@ -2596,9 +2622,10 @@ const Director = {
     machine.reset(); renderCantos(); Turn.reset();
     Net.sendDeal();
     // se mezcla y corta el pie; después se reparte
-    Shuffle.play(game.mano === 'yo' ? 'rival' : 'yo', () => {
+    // reparte el pie (el mazo va a su derecha) y corta el mano; después se reparte
+    Shuffle.play(game.mano, () => {
       Rig.deal(game.hands.yo); renderCantos(); Turn.reset();
-      UI.hint(game.mano === 'yo' ? 'Sos mano: empezás vos.' : 'Es mano el rival: empieza él.', 2600);
+      UI.hint(game.mano === 'yo' ? `Sos mano: empezás vos. Repartió ${RIVAL()}.` : `Es mano ${RIVAL()}: empieza. Repartiste vos.`, 3000);
       this.nextTimer = setTimeout(() => this.afterChange(), 1700);
     });
   },
@@ -2720,7 +2747,7 @@ const Director = {
     const column = game.bazaIndex;
     if (Net.role === 'guest') {                                              // se tira enseguida; el anfitrión confirma
       if (!game.hands.yo.some((k) => k.id === id) || Net.pendingPlay) { Rig.cancel(id); return; }
-      Net.pendingPlay = id; Rig.throwMine(id, velocity, mode, column); UI.onPlayed(); Net.act({ a: 'play', id });
+      Net.pendingPlay = id; Net.pendingAt = performance.now(); Rig.throwMine(id, velocity, mode, column); UI.onPlayed(); Net.act({ a: 'play', id });
       return;
     }
     const r = game.play('yo', id);
@@ -2735,13 +2762,15 @@ const Director = {
     if (Net.role === 'guest') {
       if (!canSing(key)) { const snap = snapGame(), r = game.sing(key, 'yo'); Object.assign(game, JSON.parse(snap)); if (r.reason) UI.hint(r.reason, 2600); return; }
       const info = CANTO_INFO[key]; Net.act({ a: 'sing', key });
-      UI.hint(info.family === 'resp' ? `Respondiste: ${info.label}${via}` : `Cantaste ¡${info.label}!${via}`, 2000); info.family === 'resp' ? Sound.pick() : Sound.land(0.5);
+      Banner.canto('yo', { key, label: info.label, kind: info.family === 'resp' ? 'respuesta' : info.family === 'mazo' ? 'aviso' : 'canto' });
+      if (via) UI.hint('Te escuché' + via, 1400); info.family === 'resp' ? Sound.pick() : Sound.land(0.5);
       return;
     }
     const before = snapGame(), r = game.sing(key, 'yo');
     if (!r.ok) { if (r.reason) UI.hint(r.reason, 2600); return; }
-    if (r.kind === 'respuesta') { UI.hint(`Respondiste: ${r.label}${via}`, 1800); Sound.pick(); this.undoSnap = null; }
-    else { UI.hint(r.kind === 'aviso' ? r.label : `Cantaste ¡${r.label}!${via}`, 2200); Sound.land(0.5); this.undoSnap = r.kind === 'canto' && this.vsBot ? before : null; }
+    Banner.canto('yo', r); if (via) UI.hint('Te escuché' + via, 1400);
+    if (r.kind === 'respuesta') { Sound.pick(); this.undoSnap = null; }
+    else { Sound.land(0.5); this.undoSnap = r.kind === 'canto' && this.vsBot ? before : null; }
     if (Net.role === 'host') Net.queue([{ type: 'canto', by: 'yo', key: r.key, label: r.label, kind: r.kind }]);
     this.handle(r.events); this.afterChange();
   },
@@ -2753,7 +2782,7 @@ const Director = {
   rivalSang(r) {
     const isResp = r.kind === 'respuesta';
     const txt = this.vsBot ? (frase(r.key) || r.label) : isResp ? r.label : `¡${r.label}!`;
-    RivalCard.set(txt, true, isResp ? 3200 : 4000); isResp ? Sound.pick() : Sound.land(0.5);
+    RivalCard.set(txt, true, isResp ? 3200 : 4000); isResp ? Sound.pick() : Sound.land(0.5); Banner.canto('rival', r);
     if (this.vsBot) Talk.say(txt, r.key); else Voice.hearRemote([r.key]);
     if (Net.role === 'host') Net.queue([{ type: 'canto', by: 'rival', key: r.key, label: r.label, kind: r.kind }]);
     this.handle(r.events); this.afterChange();
@@ -2764,7 +2793,7 @@ const Director = {
     this.rivalBusy = true; Turn.sync();
     RivalCard.set(`Jugó ${cardName(def)}`, false); RivalCard.last = `Jugó ${cardName(def)}`;
     if (Net.role === 'host') { Net.queue(r.events); Net.flush(); }           // el invitado ve todo enseguida (y anima su propia carta)
-    Rig.throwRival(def, column, () => { this.rivalBusy = false; this.handle(r.events.filter((e) => e.type !== 'played'), false); this.afterChange(); });
+    Rig.throwRival(def, column, once(() => { this.rivalBusy = false; this.handle(r.events.filter((e) => e.type !== 'played'), false); this.afterChange(); }, 3000));
   },
   botRespond() {
     this.undoSnap = null; RivalCard.last = '';
@@ -2844,6 +2873,16 @@ function renderCantos() {
   else {
     if (game.envido.status) parts.push(`${game.envido.chain.map((k) => CANTO_INFO[k].label).join(' · ')}: ${game.envido.status}`);
     if (game.truco.level) parts.push(`${tLab}: ${game.truco.status || '—'}`);
+  }
+  // chapa arriba al centro: qué está cantado y qué falta (se ve siempre mientras dure)
+  {
+    const chip = $('cantoState'); let html = '', wait = false;
+    if (game.declare) { html = `<b>${game.envido.chain.map((k) => CANTO_INFO[k].label).join(' · ')}</b> querido · ${game.actor() === 'yo' ? 'decí tus tantos' : 'dice sus tantos'}`; wait = game.actor() === 'yo'; }
+    else if (top) {
+      const lab = top.family === 'envido' ? game.envido.chain.map((k) => CANTO_INFO[k].label).join(' · ') : tLab;
+      html = `<b>¡${lab}!</b> ${top.by === 'yo' ? `cantaste vos · esperando respuesta` : `cantó ${RIVAL()} · te toca responder`}`; wait = top.by !== 'yo';
+    } else if (game.truco.status === 'quiero' && !game.handOver) html = `<b>${tLab}</b> querido · vale ${game.truco.level + 1}`;
+    chip.innerHTML = html; chip.classList.toggle('on', !!html && UI.started && !Practice.on); chip.classList.toggle('wait', wait);
   }
   const undo = Director.undoSnap ? '<button id="undoBtn">Anular</button>' : '';
   $('cantoStatus').innerHTML = parts.join(' &nbsp;·&nbsp; ') + undo;
@@ -2995,6 +3034,32 @@ const Turn = {
     const bar = $('cantoDock').getBoundingClientRect(), w = arc.offsetWidth;
     const centered = window.innerWidth / 2 - w / 2, minLeft = bar.right + 16;
     arc.style.left = `${Math.max(centered, minLeft)}px`; arc.style.transform = 'none';
+  },
+};
+
+// Ayudas que aparecen solas cuando alguien se traba tirando una carta (una cada tanto, nunca encima de otra)
+const Coach = {
+  t: 0, phase: '', last: -1e9, cancels: 0, shown: {},
+  say(key, text, again = 25000) {
+    const now = performance.now();
+    if (now - this.last < 9000 || now - (this.shown[key] || -1e9) < again) return;
+    this.last = now; this.shown[key] = now; UI.hint(text, 5200);
+  },
+  update(dt) {
+    if (!UI.started || Practice.on || Director.paused || Director.rivalBusy || Turn.dealing()) { this.t = 0; return; }
+    const myPlay = Turn.who === 'yo' && !game.declare && !game.pending.length && !game.over && !game.handOver;
+    if (!myPlay) { this.t = 0; this.phase = ''; return; }
+    if (Mouse.dragging) { this.t = 0; return; }
+    const st = runtime.state || 'LIBRE', phase = st === 'SELECCIÓN' ? 'sel' : st === 'AGARRE' || st === 'ARRASTRE' ? 'drag' : 'libre';
+    if (phase !== this.phase) { this.phase = phase; this.t = 0; }
+    this.t += dt;
+    const camera = Tracker.running && !Mouse.active();
+    if (this.cancels >= 2) { this.cancels = 0; this.say('amague', 'Para tirarla, llevala bien hacia el centro de la mesa y abrí los dedos ahí.'); return; }
+    if (Turn.left < 15 && camera) { this.say('mouse', 'Si se te complica con la mano, también podés arrastrar la carta con el mouse o el dedo.', 60000); return; }
+    if (!camera) { if (phase === 'libre' && this.t > 9) this.say('mouseTip', 'Arrastrá una de tus cartas hasta el centro de la mesa y soltala.'); return; }
+    if (phase === 'libre' && this.t > 8) this.say('acercar', runtime.handPresent ? 'Acercá la mano libre a tus cartas: el abanico se abre y se ilumina la carta que vas a tomar.' : 'No veo tu mano: ponela frente a la cámara, a la altura del pecho.');
+    else if (phase === 'sel' && this.t > 3) this.say('pinza', 'Para agarrar la carta iluminada, juntá el pulgar y el índice (como una pinza).');
+    else if (phase === 'drag' && this.t > 4) this.say('soltar', 'Ya la tenés: llevala hacia la mesa y abrí los dedos para soltarla.');
   },
 };
 
@@ -3217,19 +3282,33 @@ const Shuffle = {
     this.packet = new THREE.Mesh(block.geometry, block.material); this.packet.rotation.x = -Math.PI / 2; this.packet.castShadow = true;
     this.packet.scale.set(1.001, 1.001, 0.45); this.packet.visible = false; deckMesh.add(this.packet); this.h = blockH;
   },
-  // cutter: quién corta ('yo' | 'rival'). done: se llama al terminar
-  play(cutter, done) {
+  // dealer: quién reparte (el pie); el mazo va a su derecha. cutter: quién corta (el otro, que es mano). done: al terminar
+  play(cutter, done, dealer = OTHER[cutter]) {
     this.ensure();
+    const to = DECK_SPOT[dealer];
+    const move = deckState.dealer !== dealer ? { from: { x: deckState.x, z: deckState.z, yaw: deckState.yaw }, to, t: 0 } : null;
+    deckState.dealer = dealer;
     const tops = deckMesh.userData.tops; tops.forEach((t) => (t.visible = false));
     this.packet.visible = true; this.packet.position.set(0, this.h * 0.55, 0); deckMesh.userData.block.scale.z = 0.55;   // el mazo queda partido en dos
-    this.anim = { t: 0, phase: 'mezcla', cutter, done, waitCut: cutter === 'yo' && !Net.role && !Practice.on, cutAt: null };
+    this.anim = { t: 0, phase: move ? 'mover' : 'mezcla', move, cutter, done, waitCut: cutter === 'yo' && !Net.role && !Practice.on, cutAt: null };
+    if (!move) this.startShuffleSound();
+  },
+  startShuffleSound() {
     Sound.sweep(); setTimeout(() => Sound.sweep(), 380); setTimeout(() => Sound.sweep(), 760);
-    if (this.anim.waitCut) setTimeout(() => { if (this.anim?.phase === 'espera') UI.hint('Cortá el mazo: tocalo (o esperá un momento).', 2600); }, 1150);
+    if (this.anim?.waitCut) setTimeout(() => { if (this.anim?.phase === 'espera') UI.hint('Cortá el mazo: tocalo (o esperá un momento).', 2600); }, 1150);
   },
   cutNow() { if (this.anim && this.anim.phase === 'espera') { this.anim.phase = 'corte'; this.anim.t = 0; Sound.pick(); } },
   update(dt) {
     const a = this.anim; if (!a) return; a.t += dt;
     const P = this.packet, H = this.h, side = 0.07;
+    if (a.phase === 'mover') {                         // el mazo pasa a la derecha del que reparte ahora
+      const m = a.move, k = easeInOutCubic(clamp(a.t / 0.8, 0, 1));
+      let dy = m.to.yaw - m.from.yaw; if (Math.abs(dy) > Math.PI) dy -= Math.sign(dy) * 2 * Math.PI;
+      deckState.x = m.from.x + (m.to.x - m.from.x) * k; deckState.z = m.from.z + (m.to.z - m.from.z) * k; deckState.yaw = m.from.yaw + dy * k;
+      deckMesh.position.set(deckState.x, Math.sin(k * Math.PI) * 0.012, deckState.z); deckMesh.rotation.y = deckState.yaw;
+      if (a.t >= 0.8) { deckState.yaw = m.to.yaw; deckMesh.rotation.y = m.to.yaw; deckMesh.position.y = 0; a.phase = 'mezcla'; a.t = 0; this.startShuffleSound(); }
+      return;
+    }
     if (a.phase === 'mezcla') {                       // tres pasadas: el paquete sale de costado y vuelve
       const k = (a.t % 0.38) / 0.38, swing = Math.sin(k * Math.PI);
       P.position.set(swing * side, H * 0.55 + swing * 0.006, swing * 0.006); P.rotation.z = swing * 0.18;
@@ -3237,7 +3316,7 @@ const Shuffle = {
     } else if (a.phase === 'espera') {                // esperás para cortar vos; si no, corta solo
       if (a.t > 2.6) { a.phase = 'corte'; a.t = 0; }
     } else if (a.phase === 'corte') {                 // el pie levanta la mitad de arriba, la apoya al lado y se completa
-      const dir = a.cutter === 'yo' ? 1 : -1, s = clamp(a.t / 0.9, 0, 1);
+      const flip = Math.cos(deckState.yaw) < 0 ? -1 : 1, dir = (a.cutter === 'yo' ? 1 : -1) * flip, s = clamp(a.t / 0.9, 0, 1);   // hacia el que corta
       const out = s < 0.45 ? easeInOutCubic(s / 0.45) : s < 0.6 ? 1 : 1 - easeInOutCubic((s - 0.6) / 0.4);
       P.position.set(-out * 0.05, H * 0.55 + Math.sin(Math.min(1, s * 2.2) * Math.PI) * 0.02, dir * out * 0.075); P.rotation.z = -out * 0.1;
       if (s >= 1) {
@@ -3329,13 +3408,16 @@ $('pExit').onclick = () => Practice.stop();
    El que crea la sala ("anfitrión") arbitra la partida con el mismo motor de siempre.
    Al invitado le llega solo lo que le corresponde ver: sus cartas y lo que está a la vista.
    ========================================================================== */
+// una función que se ejecuta una sola vez: cuando la llaman o, si nadie la llama, a los ms indicados
+const once = (fn, ms) => { let done = false; const run = () => { if (done) return; done = true; fn(); }; if (ms) setTimeout(run, ms); return run; };
+setInterval(() => Net.heartbeat(), 1500);
 const sw = (p) => (p === 'yo' ? 'rival' : p === 'rival' ? 'yo' : p);
 const swapPair = (o) => (o ? { yo: o.rival, rival: o.yo } : o);
 const swapKeys = (o) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [sw(k), v]));
 
 const Net = {
   role: null, peer: null, conn: null, bc: null, room: null, connected: false, started: false,
-  outbox: [], pendingPlay: null, remoteLm: null, remoteCards: 0, remoteHasVideo: false, lastLm: 0, mic: null, lost: false,
+  outbox: [], pendingPlay: null, pendingAt: 0, seq: 0, lastSeq: -1, remoteLm: null, remoteCards: 0, remoteHasVideo: false, lastLm: 0, mic: null, lost: false,
   remoteVideo: document.getElementById('remoteVideo'),
   PREFIX: 'truco-gestual-sala-',
   newCode() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 5; i++) s += A[Math.floor(Math.random() * A.length)]; return s; },
@@ -3419,8 +3501,10 @@ const Net = {
   act(m) { this.send({ t: 'act', ...m }); },
   reject(m, reason) { this.send({ t: 'reject', a: m.a, id: m.id, reason }); this.flush(); },
   queue(events) { if (this.role === 'host') this.outbox.push(...events); },
-  flush() { if (this.role !== 'host' || !this.started) return; const ev = this.outbox.map((e) => this.swapEvent(e)); this.outbox = []; this.send({ t: 'state', s: this.viewFor(), ev }); },
-  sendDeal() { if (this.role !== 'host' || !this.started) return; this.outbox = []; this.send({ t: 'deal', s: this.viewFor() }); },
+  flush() { if (this.role !== 'host' || !this.started) return; const ev = this.outbox.map((e) => this.swapEvent(e)); this.outbox = []; this.send({ t: 'state', seq: ++this.seq, s: this.viewFor(), ev }); },
+  sendDeal() { if (this.role !== 'host' || !this.started) return; this.outbox = []; this.send({ t: 'deal', seq: ++this.seq, s: this.viewFor() }); },
+  // cada 1,5 s el anfitrión repite el estado: si algún mensaje se demoró o se perdió, el invitado se corrige solo
+  heartbeat() { if (this.role === 'host' && this.started && this.connected && !this.outbox.length) this.send({ t: 'sync', seq: this.seq, s: this.viewFor() }); },
 
   /* ---- lo que ve el invitado: todo dado vuelta (su "yo" es nuestro "rival") y sin nuestras cartas ---- */
   viewFor() {
@@ -3463,8 +3547,10 @@ const Net = {
         break;
       case 'callMe': { const st = this.localStream(); if (st && this.peer && this.conn) this.attachCall(this.peer.call(this.conn.peer, st)); break; }
       case 'newGame': Anotador.reset(); $('final').classList.remove('show'); History.startGame(); Director.overShown = null; break;
-      case 'deal': this.started = true; this.onDeal(m); break;
-      case 'state': this.started = true; this.onState(m); break;
+      case 'deal': if (m.seq <= this.lastSeq) break; this.lastSeq = m.seq; this.started = true; this.onDeal(m); break;
+      case 'state': if (m.seq <= this.lastSeq) break; this.lastSeq = m.seq; this.started = true; this.onState(m); break;
+      case 'sync': if (m.seq < this.lastSeq || !this.started) break; this.lastSeq = m.seq; this.applyState(m.s); renderCantos(); renderTantos(); Turn.sync(); break;
+      case 'resync': if (this.role === 'host') this.flush(); break;
       case 'act': if (this.role === 'host') Director.remoteAct(m); break;
       case 'reject':
         UI.hint(m.reason || 'No se pudo', 2400);
@@ -3479,14 +3565,21 @@ const Net = {
   onDeal(m) {
     Object.assign(game, m.s); this.pendingPlay = null;
     clearTimeout(Director.nextTimer); machine.reset(); renderCantos(); Turn.reset(); Director.overShown = null;
-    Shuffle.play(game.mano === 'yo' ? 'rival' : 'yo', () => {
+    Shuffle.play(game.mano, () => {
       Rig.deal(game.hands.yo); renderCantos(); Turn.reset();
-      UI.hint(game.mano === 'yo' ? 'Sos mano: empezás vos.' : 'Es mano tu amigo: empieza él.', 2600);
+      UI.hint(game.mano === 'yo' ? 'Sos mano: empezás vos. Repartió tu amigo.' : 'Es mano tu amigo: empieza él. Repartiste vos.', 3000);
       setTimeout(() => Director.afterChange(), 1700);
     });
   },
+  // aplica el estado y arregla lo que no coincida (una carta que quedó en la mesa pero sigue en tu mano)
+  applyState(st) {
+    Object.assign(game, st);
+    const inHand = new Set(game.hands.yo.map((c) => c.id));
+    for (const c of rig.cards) if (inHand.has(c.id) && (c.mode === 'jugada' || c.mode === 'vuelo') && c.id !== this.pendingPlay) { c.mode = rig.fan.visible ? 'mano' : 'mesa'; c.anim = null; c.scale = 1; }
+    if (this.pendingPlay && !inHand.has(this.pendingPlay)) this.pendingPlay = null;
+  },
   onState(m) {
-    Object.assign(game, m.s);
+    this.applyState(m.s);
     const rest = []; let anim = null;
     for (const ev of m.ev || []) {
       if (ev.type === 'played') {
@@ -3497,7 +3590,7 @@ const Net = {
         }
       } else if (ev.type === 'canto') {
         if (ev.by === 'rival') {
-          RivalCard.set(ev.kind === 'respuesta' ? ev.label : `¡${ev.label}!`, true, 3600); Voice.hearRemote([ev.key]);
+          RivalCard.set(ev.kind === 'respuesta' ? ev.label : `¡${ev.label}!`, true, 3600); Voice.hearRemote([ev.key]); Banner.canto('rival', ev);
           ev.kind === 'respuesta' ? Sound.pick() : Sound.land(0.5);
           if (ev.kind === 'canto') UI.hint('Te toca responder: “quiero” o “no quiero”.', 3000);
         }
@@ -3506,11 +3599,13 @@ const Net = {
     if (anim) {
       Director.rivalBusy = true; Turn.sync();
       RivalCard.set(`Jugó ${cardName(anim.card)}`, false); RivalCard.last = `Jugó ${cardName(anim.card)}`;
-      Rig.throwRival(anim.card, anim.col, () => { Director.rivalBusy = false; Director.handle(rest); Director.afterChange(); });
+      Rig.throwRival(anim.card, anim.col, once(() => { Director.rivalBusy = false; Director.handle(rest); Director.afterChange(); }, 3000));
     } else { Director.handle(rest); Director.afterChange(); }
   },
   // la mano que sostiene las cartas, para dibujar los dorsos sobre el video del otro
   tick(now) {
+    // si el anfitrión no confirmó tu carta en 4 s, se pide el estado de nuevo
+    if (this.role === 'guest' && this.pendingPlay && performance.now() - this.pendingAt > 4000) { this.pendingAt = performance.now(); this.send({ t: 'resync' }); }
     if (!this.connected || now - this.lastLm < 70) return; this.lastLm = now;
     const lm = runtime.holderLm && performance.now() - (runtime.lastHolderWall || 0) < 400 ? runtime.holderLm.map((p) => ({ x: +p.x.toFixed(3), y: +p.y.toFixed(3) })) : null;
     this.send({ t: 'lm', lm, n: rig.cards.filter((c) => c.mode === 'mano' || c.mode === 'mesa' || c.mode === 'sostenida').length });
@@ -3572,7 +3667,7 @@ let lastT = performance.now(), uiT = 0;
 function frame(now) {
   const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
   for (const s of Rig.update(dt)) if (s.type === 'land') Sound.land(s.intensity);
-  Mouse.tick(); Shuffle.update(dt); Turn.update(dt); Anotador.update(dt); View.update(dt); drawRemote(now); Net.tick(now);
+  Mouse.tick(); Shuffle.update(dt); Turn.update(dt); Coach.update(dt); Anotador.update(dt); View.update(dt); drawRemote(now); Net.tick(now);
   syncHoldHand(dt); syncTips(dt);
   renderer.render(scene, camera);
   if (now - uiT > 80) { uiT = now; UI.tick(); }
@@ -3580,7 +3675,7 @@ function frame(now) {
 renderer.setAnimationLoop(frame);
 
 // Gancho para pruebas automatizadas (inyecta cuadros de manos sintéticas).
-window.__truco = { begin, Net, Practice, Recorder, Shuffle, History, Options, Material, Lobby, scene, camera, screenOf: (id) => { const c = rig.cards.find((k) => k.id === id) || rig.rival.find((k) => k.id === id); const v = c.root.position.clone().project(camera), r = renderer.domElement.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; },
+window.__truco = { begin, deckState, Coach, Rig, Net, Practice, Recorder, Shuffle, History, Options, Material, Lobby, scene, camera, screenOf: (id) => { const c = rig.cards.find((k) => k.id === id) || rig.rival.find((k) => k.id === id); const v = c.root.position.clone().project(camera), r = renderer.domElement.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; },
   Mouse, pusher, renderCantos, RivalCard, View, Talk, Director, game, Bot, Calib, Anotador, Voice, Turn, Controller, machine, rig, runtime, settings, toggleDebug, intro: () => { $('intro').classList.add('hidden'); UI.started = true; Director.start(); },
   drawRival: (img, lm) => { drawRivalFrame(img, lm, 16 / 9, rig.cards.filter((c) => c.mode === 'mano').length); } };
 </script>

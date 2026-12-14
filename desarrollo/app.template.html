@@ -266,6 +266,18 @@
   #cantoBanner small { display: block; font-size: 11px; letter-spacing: .22em; text-transform: uppercase; color: var(--ink-faint); }
   #cantoBanner b { display: block; font-family: var(--serif); font-weight: 400; font-size: 44px; line-height: 1.1; color: #f5d48a; margin-top: 4px; }
   #cantoBanner.resp b { font-size: 36px; color: var(--ink); }
+  #cantoBanner.big .plate { padding: 16px 54px 18px; border-color: rgba(227,180,90,.7); background: rgba(20, 15, 11, 0.86); }
+  #cantoBanner.big small { font-size: 13px; letter-spacing: .26em; color: var(--ink-dim); }
+  #cantoBanner.big b { font-size: clamp(56px, 7vw, 92px); line-height: 1.02; letter-spacing: .01em;
+    background: linear-gradient(180deg, #fff1c4, var(--gold1) 40%, var(--gold2)); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 3px 0 rgba(70,42,10,.55)); }
+  #cantoBanner.big[data-tone="yes"] b { background: linear-gradient(180deg, #e3ffe8, #8fe0a0 55%, #4fae66); -webkit-background-clip: text; background-clip: text; }
+  #cantoBanner.big[data-tone="no"] b { background: linear-gradient(180deg, #ffe1da, #ff9a88 55%, #d4584a); -webkit-background-clip: text; background-clip: text; }
+  #cantoState { position: fixed; top: 92px; left: 50%; transform: translateX(-50%); z-index: 4; display: none; padding: 7px 18px; border-radius: 999px; font-size: 14px; color: var(--ink);
+    background: rgba(20, 15, 11, .82); border: 1px solid rgba(227,180,90,.45); backdrop-filter: blur(10px); white-space: nowrap; box-shadow: 0 10px 26px rgba(0,0,0,.35); }
+  #cantoState.on { display: block; }
+  #cantoState b { font-family: var(--serif); font-weight: 700; font-size: 17px; letter-spacing: .05em; text-transform: uppercase; color: var(--gold1); margin-right: 4px; }
+  #cantoState.wait { border-color: var(--gold2); animation: stateGlow 1.4s ease-in-out infinite; }
+  @keyframes stateGlow { 50% { box-shadow: 0 0 0 4px rgba(227,180,90,.25), 0 10px 26px rgba(0,0,0,.35); } }
   #cantoUndo { display: none !important; }
 
   /* ---- Reloj en arco ---- */
@@ -387,6 +399,7 @@
     </div>
   </div>
 </div>
+<div id="cantoState" class="hud" role="status"></div>
 <div id="cantoBanner" role="status"><div class="plate"><small id="cantoWho">Cantaste</small><b id="cantoText">Truco</b></div><button id="cantoUndo">Anular</button></div>
 <section id="final" class="overlay"><div class="box"><h2 id="finalTitle">¡Ganaste!</h2><p id="finalScore">30 a 12</p><p id="finalStats" class="stats"></p><button id="newGameBtn" class="primary">Otra partida</button></div></section>
 <section id="lobby" class="overlay"><div class="box">
