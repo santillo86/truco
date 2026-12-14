@@ -88,7 +88,7 @@ updateCamBasis();
 // ¿Se abrió desde un teléfono? (o con ?celular en el link): modo celular, sin gestos (ver phone.js)
 const IS_PHONE = new URLSearchParams(location.search).has('celular')
   || (window.matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 600);
-const PHONE_MODE = { net: false, four: false };   // lo actualiza phone.js (con un amigo / de a 4)
+const PHONE_MODE = { net: false, four: false, st: 0, sb: 0 };   // lo actualiza phone.js (con un amigo / de a 4 / bordes de la pantalla)
 const View = {
   ASPECT: 1.6, RIVAL_H: 0.53,       // RIVAL_H: alto del video del rival (hasta un poco debajo del borde de la mesa)
   baseCam: camera.clone(), zoom: 1, until: 0, focus: { x: 0.5, y: 0.62 }, fw: 1, fh: 1, ox: 0, oy: 0, vw: 1, vh: 1,
@@ -99,27 +99,42 @@ const View = {
     else { this.fh = vh; this.fw = vh * this.ASPECT; this.ox = (vw - this.fw) / 2; this.oy = 0; }
     this.apply();
   },
-  // celular parado: arriba el rival (su video, o el cartel de la compu), al medio la zona de juego de la mesa
-  // encuadrada de cerca (para que las cartas jugadas se lean), abajo tus cartas
+  // celular parado: arriba el lugar del rival (su cámara o el cartel de la compu), con el borde de la mesa justo debajo;
+  // la mesa encuadrada de cerca para que las cartas jugadas se lean, y abajo, sobre el paño, tus cartas y los cantos
   phoneLayout(vw, vh) {
     document.body.classList.toggle('landscape', vw > vh);
     if (vw > vh) return false;
-    const net = PHONE_MODE.net, four = PHONE_MODE.four;
-    const topBar = 52, reserved = net ? topBar + Math.round(Math.min(230, vh * 0.27)) + 8 : four ? 96 : 150;
-    const panel = Math.round(Math.min(330, Math.max(276, vh * 0.36)));
-    document.documentElement.style.setProperty('--phone-panel', `${panel}px`);
-    document.documentElement.style.setProperty('--phone-top', `${reserved}px`);
-    // la zona donde caen las cartas, proyectada en el cuadro de la mesa (0..1)
-    const pts = four ? [[-0.29, -0.12], [0.29, -0.12], [0, -0.27], [0, 0.03]] : [[-0.17, -0.15], [0.17, -0.15], [-0.17, 0.01], [0.17, 0.01]];
-    let x0 = 1, x1 = 0, y0 = 1, y1 = 0;
-    for (const [x, z] of pts) { const p = new V3(x, 0, z).project(this.baseCam), nx = (p.x + 1) / 2, ny = (1 - p.y) / 2; x0 = Math.min(x0, nx); x1 = Math.max(x1, nx); y0 = Math.min(y0, ny); y1 = Math.max(y1, ny); }
-    const freeTop = reserved, freeBot = vh - panel + 10, freeH = Math.max(120, freeBot - freeTop);
-    let fw = (vw * 0.94) / (x1 - x0);
-    if ((y1 - y0) * (fw / this.ASPECT) > freeH * 0.92) fw = (freeH * 0.92 / (y1 - y0)) * this.ASPECT;
-    const fh = fw / this.ASPECT;
-    this.fw = fw; this.fh = fh;
-    this.ox = vw / 2 - ((x0 + x1) / 2) * fw;
-    this.oy = (freeTop + freeBot) / 2 - ((y0 + y1) / 2) * fh;
+    const four = PHONE_MODE.four, st = PHONE_MODE.st || 0, sb = PHONE_MODE.sb || 0, RIM = 0.497;   // RIM: donde empieza la madera, en la foto de la mesa
+    // tus cartas: lo más grandes que se pueda sin comerse la mesa
+    const card = Math.round(Math.max(96, Math.min(178, vh * 0.215, (vw - 36) / 3 / 0.6455)));
+    const ctl = Math.max(8, sb) + card + 10 + 6 + 40 + 6 + 40;        // tus cartas + cantos + qué te toca
+    const bottom = vh - ctl - 8;                                       // hasta acá llega la zona de juego
+    const proj = (pts) => {
+      let x0 = 1, x1 = 0, y0 = 1, y1 = 0;
+      for (const [x, z] of pts) { const p = new V3(x, 0, z).project(this.baseCam), nx = (p.x + 1) / 2, ny = (1 - p.y) / 2; x0 = Math.min(x0, nx); x1 = Math.max(x1, nx); y0 = Math.min(y0, ny); y1 = Math.max(y1, ny); }
+      return { x0, x1, y0, y1 };
+    };
+    let R, fw;
+    if (!four) {
+      // de a 2: el borde de la mesa queda justo debajo del lugar del rival; si sobra alto, ese lugar crece (hasta 30 %).
+      // Las cartas jugadas van de x ±0,18 (1ª baza a la izquierda, 3ª a la derecha), más media carta un poco girada.
+      const { x0, x1, y1 } = proj([[-0.222, -0.15], [0.222, -0.15], [-0.222, 0.014], [0.222, 0.014]]);
+      const R0 = st + Math.round(Math.max(112, Math.min(200, vh * 0.22)));
+      fw = Math.min((vw * 0.97) / (x1 - x0), ((bottom - R0) / (y1 - RIM)) * this.ASPECT);
+      const fh = fw / this.ASPECT, slack = bottom - R0 - (y1 - RIM) * fh;
+      R = R0 + Math.max(0, Math.min(slack, vh * 0.3 - R0));
+      this.ox = vw / 2 - ((x0 + x1) / 2) * fw; this.oy = R - RIM * fh;
+    } else {
+      // de a 4: no hay cámara; la mesa entera, centrada entre la barra de arriba y tus cartas
+      const { x0, x1, y0, y1 } = proj([[-0.3, -0.12], [0.3, -0.12], [0, -0.28], [0, 0.03]]);
+      R = st + 56;
+      fw = Math.min((vw * 0.96) / (x1 - x0), ((bottom - R) / (y1 - y0)) * this.ASPECT);
+      const fh = fw / this.ASPECT;
+      this.ox = vw / 2 - ((x0 + x1) / 2) * fw; this.oy = (R + bottom) / 2 - ((y0 + y1) / 2) * fh;
+    }
+    this.fw = fw; this.fh = fw / this.ASPECT;
+    const self = Math.max(56, Math.min(100, R - st - 66)), css = document.documentElement.style;
+    for (const [k, v] of [['--ph-top', R], ['--ph-ctl', ctl], ['--ph-card', card], ['--ph-mid', R + (bottom - R) * 0.42], ['--ph-self', self], ['--ph-cy', (st + 48 + R) / 2]]) css.setProperty(k, `${Math.round(v)}px`);
     return true;
   },
   apply() {
@@ -190,6 +205,7 @@ function drawRivalPlaceholder() {
 }
 const blurCanvas = makeCanvas(48, 27), blurCtx = blurCanvas.getContext('2d');
 function drawRivalFrame(video, holderLm, aspect, nCards) {
+  if (IS_PHONE) return;   // en el celular el video de tu amigo va en su propio lugar, arriba (phone.js)
   const W = rivalCanvas.width, H = rivalCanvas.height, x = rivalCtx;
   const vw = video.videoWidth || video.naturalWidth, vh = video.videoHeight || video.naturalHeight;
   const va = vw / vh || 16 / 9;
@@ -252,7 +268,7 @@ const qFlatUp = (yaw) => qAxis(AY, yaw).multiply(qAxis(AX, -Math.PI / 2));      
 const qFlatDown = (yaw) => qAxis(AY, yaw).multiply(qAxis(AX, Math.PI / 2));      // boca abajo
 
 // Mazo sobre la mesa (a la derecha) y columnas de cada baza (mi carta adelante, la del rival atrás)
-const DECK_POS = new V3(0.3, 0, -0.15);
+const DECK_POS = IS_PHONE ? new V3(0.215, 0, -0.2) : new V3(0.3, 0, -0.15);
 const TABLE_SCALE = 1.2;     // las cartas jugadas se ven un poco más grandes, para leerlas bien desde tu lugar
 const SLOT = (owner, k) => Mesa4.on ? slot4(owner, k) : ({ x: (k - 1) * 0.15 + (owner === 'yo' ? 0.027 : -0.027), z: owner === 'yo' ? -0.047 : -0.093 });
 const deckMesh = new THREE.Group(); scene.add(deckMesh);
@@ -301,9 +317,15 @@ const deckMesh = new THREE.Group(); scene.add(deckMesh);
   deckMesh.userData = { block, tops, blockH, layer, blockGeo };
 }
 // El mazo queda a la derecha del que repartió: así se ve quién da la próxima (reparte el pie; la próxima, el otro)
-const DECK_SPOT = { yo: { x: 0.3, z: -0.07, yaw: 0.35 }, rival: { x: -0.3, z: -0.23, yaw: 0.35 + Math.PI } };
+const DECK_SPOT = IS_PHONE
+  // en el celular la mesa se ve angosta: el mazo descansa más adentro y más al fondo, para que se vea entero
+  ? { yo: { x: 0.215, z: -0.2, yaw: 0.35 }, rival: { x: -0.215, z: -0.21, yaw: 0.35 + Math.PI } }
+  : { yo: { x: 0.3, z: -0.07, yaw: 0.35 }, rival: { x: -0.3, z: -0.23, yaw: 0.35 + Math.PI } };
 // delante de cada uno, donde se mezcla y se reparte (vos lo ves abajo, en primera persona; el rival, enfrente)
-const DECK_FRONT = { yo: { x: 0, z: 0.035, yaw: 0 }, rival: { x: 0, z: -0.22, yaw: Math.PI } };
+const DECK_FRONT = IS_PHONE
+  // y cuando das vos, mezclás un poco más adelante (si no, quedaría tapado por tus cartas)
+  ? { yo: { x: 0, z: -0.03, yaw: 0 }, rival: { x: 0, z: -0.22, yaw: Math.PI } }
+  : { yo: { x: 0, z: 0.035, yaw: 0 }, rival: { x: 0, z: -0.22, yaw: Math.PI } };
 // de a 4: delante y a la derecha de cada lugar (sin pisar las filas de cartas jugadas ni la hojita)
 const DECK_FRONT4 = { yo: { x: 0, z: 0.035, yaw: 0 }, der: { x: 0.31, z: -0.12, yaw: Math.PI / 2 }, frente: { x: 0, z: -0.25, yaw: Math.PI }, izq: { x: -0.31, z: -0.12, yaw: -Math.PI / 2 } };
 const DECK_SPOT4 = { yo: { x: 0.2, z: 0.07, yaw: 0.3 }, der: { x: 0.34, z: -0.3, yaw: Math.PI / 2 + 0.35 }, frente: { x: -0.17, z: -0.31, yaw: Math.PI + 0.35 }, izq: { x: -0.33, z: 0.06, yaw: -Math.PI / 2 + 0.35 } };
@@ -1761,7 +1783,7 @@ function frame(now) {
 renderer.setAnimationLoop(frame);
 
 // Gancho para pruebas automatizadas (inyecta cuadros de manos sintéticas).
-window.__truco = { IA, IADiag, Bot, begin, deckState, Coach, Rig, Mesa4, Perfil, get game4() { return game; }, Net, Practice, Recorder, Shuffle, History, Options, Material, Lobby, scene, camera, screenOf: (id) => { const c = rig.cards.find((k) => k.id === id) || rig.rival.find((k) => k.id === id); const v = c.root.position.clone().project(camera), r = renderer.domElement.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; },
+window.__truco = { IA, IADiag, Bot, begin, View, V3, deckState, Coach, Rig, Mesa4, Perfil, get game4() { return game; }, Net, Practice, Recorder, Shuffle, History, Options, Material, Lobby, scene, camera, screenOf: (id) => { const c = rig.cards.find((k) => k.id === id) || rig.rival.find((k) => k.id === id); const v = c.root.position.clone().project(camera), r = renderer.domElement.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; },
   Mouse, pusher, renderCantos, RivalCard, View, Talk, Director, game, Bot, Calib, Anotador, Voice, Turn, Controller, machine, rig, runtime, settings, toggleDebug, intro: () => { $('intro').classList.add('hidden'); UI.started = true; Director.start(); },
   drawRival: (img, lm) => { drawRivalFrame(img, lm, 16 / 9, rig.cards.filter((c) => c.mode === 'mano').length); } };
 </script>

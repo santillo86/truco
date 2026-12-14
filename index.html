@@ -2,7 +2,8 @@
 <html lang="es">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0d0a08" />
 <title>Truco con las manos</title>
 <meta name="description" content="Truco argentino con las manos frente a la cámara. Jugá contra la compu o con un amigo." />
 <meta property="og:type" content="website" />
@@ -373,108 +374,160 @@
   #phoneRow { display: flex; gap: 8px; margin: 14px 0 8px; } #phoneRow input { flex: 1; min-width: 0; }
 
   /* =====================================================================
-     MODO CELULAR (body.phone): sin gestos, tus cartas abajo, tocar para tirar
+     MODO CELULAR (body.phone): sin gestos. Arriba, el lugar del rival (su cámara o la compu);
+     la mesa ocupa toda la pantalla y, sobre el paño, van tus cartas (se tiran tocándolas) y los cantos.
+     Las medidas (--ph-*) las calcula View.phoneLayout según el alto real de la pantalla.
      ===================================================================== */
-  body.phone { --phone-panel: 300px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
-  body.phone #statusPill, body.phone #hudTop #debugBtn, body.phone #practiceBtn, body.phone #mouseBtn, body.phone .steps, body.phone .rival-slot,
-  body.phone #debug, body.phone #iaDiag { display: none !important; }
-  /* inicio */
-  body.phone #intro { align-items: flex-start; overflow-y: auto; padding: max(30px, calc(env(safe-area-inset-top) + 14px)) 14px 28px; }
+  :root { --ph-top: 170px; --ph-ctl: 260px; --ph-card: 140px; --ph-mid: 45vh; --ph-self: 84px; --ph-cy: 100px; }
+  html:has(body.phone) { -webkit-text-size-adjust: 100%; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+  body.phone { touch-action: manipulation; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+  body.phone button { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+  body.phone #statusPill, body.phone #hudTop #debugBtn, body.phone #hudTop #resetBtn, body.phone #practiceBtn, body.phone #mouseBtn, body.phone .steps, body.phone .rival-slot,
+  body.phone #debug, body.phone #iaDiag, body.phone #turnArc, body.phone #cantoDock { display: none !important; }
+  /* el paño sigue hasta abajo de la pantalla (la foto de la mesa, espejada debajo de sí misma) */
+  #tableExt { display: none; }
+  body.phone #tableExt { display: block; position: absolute; left: 0; top: 100%; width: 100%; height: 100%; transform: scaleY(-1);
+    -webkit-mask-image: linear-gradient(transparent 52%, #000 80%); mask-image: linear-gradient(transparent 52%, #000 80%); }
+  body.phone.started { background: rgb(36, 84, 54); }   /* y si la pantalla es muy alta, el paño sigue en color liso */
+
+  /* inicio: entra entero en la pantalla; las opciones, plegadas en una línea */
+  body.phone #intro { justify-content: flex-start; align-items: stretch; overflow-y: auto; overscroll-behavior: contain;
+    padding: max(14px, calc(env(safe-area-inset-top) + 8px)) 14px max(14px, calc(env(safe-area-inset-bottom) + 8px)); }
   body.phone:not(.started) #hudTop, body.phone:not(.started) #phoneScore, body.phone:not(.started) #bazas { display: none !important; }
-  body.phone .intro-card { width: 100%; max-width: 440px; padding: 22px 16px 18px; margin: 0 auto; }
-  body.phone .logo { transform: scale(.82); transform-origin: center top; margin-bottom: -10px; }
-  body.phone .lead { font-size: 15.5px; line-height: 1.45; margin: 8px 4px 16px; }
+  body.phone .intro-card { width: 100%; max-width: 440px; margin: auto; padding: 0; }
+  body.phone .intro-card .eyebrow { font-size: 11px; letter-spacing: .2em; }
+  body.phone .logo { gap: 8px; margin: 6px 0 2px; }
+  body.phone .logo span { font-size: clamp(48px, 15vw, 66px); }
+  body.phone .filete { width: clamp(50px, 14vw, 72px); }
+  body.phone .lead { font-size: 15px; line-height: 1.45; margin: 8px 6px 16px; }
   body.phone .modes { flex-direction: column; gap: 10px; }
   body.phone .modes button { width: 100%; justify-content: center; min-height: 52px; font-size: 15px; }
-  body.phone #opts { width: 100%; left: 0; transform: none; flex-direction: column; align-items: stretch; gap: 8px; margin-top: 16px; }
-  body.phone #opts .seg { display: flex; align-items: center; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; max-width: 100%; padding: 4px; }
+  #optsToggle { display: none; }
+  body.phone #optsToggle { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 12px; min-height: 46px; padding: 0 14px; border-radius: 12px;
+    background: rgba(20,15,11,.62); border: 1px solid var(--glass-line); color: var(--ink); font-size: 14px; font-weight: 600; }
+  body.phone #optsToggle span { flex: 1; min-width: 0; color: var(--ink-dim); font-size: 12.5px; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; }
+  body.phone #optsToggle svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; transition: transform .2s; }
+  body.phone #optsToggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+  body.phone #opts { display: none; width: 100%; left: 0; transform: none; flex-direction: column; align-items: stretch; gap: 8px; margin-top: 8px; }
+  body.phone #opts.open { display: flex; }
+  body.phone #opts .seg { display: flex; align-items: center; overflow-x: auto; scrollbar-width: none; max-width: 100%; padding: 4px; overscroll-behavior-x: contain; }
   body.phone #opts .seg::-webkit-scrollbar { display: none; }
   body.phone #opts .seg em { flex: 0 0 auto; min-width: 64px; }
-  body.phone #opts .seg button { flex: 0 0 auto; padding: 8px 11px; font-size: 13px; }
-  body.phone .privacy { font-size: 12px; }
-  /* juego: arriba el rival y los puntos */
-  /* contra la compu: el lugar del video es para la compu (su nombre y lo que dice, en grande) */
-  body.phone #rivalCard { top: calc(max(8px, env(safe-area-inset-top)) + 64px); min-width: 0; width: min(310px, calc(100% - 32px)); left: 50%; padding: 10px 12px; gap: 10px; }
-  body.phone #rivalCard .av { width: 40px; height: 40px; }
-  body.phone #rivalCard .tx b { font-size: 15px; } body.phone #rivalCard .tx span { font-size: 14px; }
-  /* con un amigo: su video ocupa ese lugar; el nombre va arriba, entre los puntos y el micrófono */
-  body.phone.net #rivalCard { top: max(8px, env(safe-area-inset-top)); left: 164px; right: 54px; width: auto; min-height: 38px; transform: none; padding: 5px 10px; gap: 8px; }
-  body.phone.net #rivalCard .av { display: none; }
-  body.phone.net #rivalCard .tx b { font-size: 13px; } body.phone.net #rivalCard .tx span { font-size: 12px; }
-  body.phone #hudTop { top: max(8px, env(safe-area-inset-top)); right: 8px; gap: 4px; }
-  body.phone #hudTop button { font-size: 0; padding: 8px; min-width: 38px; min-height: 38px; justify-content: center; }
+  body.phone #opts .seg button { flex: 0 0 auto; padding: 9px 11px; font-size: 13px; }
+  body.phone .privacy { font-size: 11.5px; margin-top: 14px; }
+
+  /* arriba: los puntos y las bazas a la izquierda; el micrófono y la pausa a la derecha */
+  body.phone #hudTop { top: max(8px, env(safe-area-inset-top)); right: 8px; gap: 6px; z-index: 8; }
+  body.phone #hudTop button { position: relative; font-size: 0; width: 40px; height: 40px; padding: 0; display: grid; place-items: center; border-radius: 12px;
+    background: rgba(20,15,11,.78); border: 1px solid var(--glass-line); color: var(--ink); }
   body.phone #hudTop button svg { width: 18px; height: 18px; margin: 0; }
-  body.phone #hudTop #resetBtn { display: none; }
-  body.phone #bazas { font-size: 11px; }
-  body.phone #bazas .lbl, body.phone #bazas .sep { display: none; }
-  body.phone #phoneScore { position: fixed; z-index: 4; left: 8px; top: calc(max(8px, env(safe-area-inset-top)) + 0px); display: flex; align-items: center; gap: 8px;
-    padding: 7px 11px; border-radius: 12px; background: rgba(20, 15, 11, .82); border: 1px solid var(--glass-line); backdrop-filter: blur(10px);
-    font: 600 12px var(--sans, system-ui); color: var(--ink-dim); letter-spacing: .06em; text-transform: uppercase; }
+  #phonePause { display: none !important; }
+  body.phone.started #phonePause { display: grid !important; }
+  body.phone #phonePause svg { width: 12px; height: 12px; fill: currentColor; stroke: none; }
+  body.phone #voiceBtn::after { content: ''; position: absolute; right: 6px; top: 6px; width: 7px; height: 7px; border-radius: 50%; background: #6d655a; box-shadow: 0 0 0 1.5px #1c1612; }
+  body.phone #voiceBtn[data-st="on"]::after { background: #6fcf8a; }
+  body.phone #voiceBtn[data-st="err"]::after { background: #e0705a; }
+  body.phone #phoneScore { position: fixed; z-index: 8; left: 8px; top: max(8px, env(safe-area-inset-top)); height: 40px; display: flex; align-items: center; gap: 8px;
+    padding: 0 12px; border-radius: 12px; background: rgba(20,15,11,.78); border: 1px solid var(--glass-line); backdrop-filter: blur(10px);
+    font: 600 11.5px var(--sans, system-ui); color: var(--ink-dim); letter-spacing: .08em; text-transform: uppercase; }
   body.phone #phoneScore b { font: 700 19px var(--serif); color: var(--gold1); letter-spacing: 0; margin-left: 2px; }
   body.phone #phoneScore .sep { width: 1px; height: 18px; background: rgba(243,234,217,.18); }
-  body.phone #bazas { top: auto; bottom: calc(var(--phone-panel) + 40px); left: 10px; flex-direction: row; align-items: center; gap: 8px; padding: 5px 9px; }
-  body.phone #cantoState { top: calc(max(8px, env(safe-area-inset-top)) + 136px); left: 50%; max-width: calc(100% - 32px); font-size: 12.5px; padding: 6px 12px; white-space: normal; text-align: center; }
+  body.phone #phoneScore .pts { display: flex; align-items: center; gap: 8px; }
+  body.phone #phoneScore #bazas { position: static; display: flex; gap: 6px; padding: 0 0 0 10px; margin: 0; border: 0; border-left: 1px solid rgba(243,234,217,.18); border-radius: 0;
+    background: none; backdrop-filter: none; box-shadow: none; height: 18px; }
+  body.phone #bazas .lbl, body.phone #bazas .sep { display: none; }
+  body.phone #bazas .bz { font-size: 0; gap: 0; }
+  body.phone #bazas em { display: none; }
+  body.phone #bazas u { width: 11px; height: 11px; }
+  /* el lugar del rival: contra la compu, su cartel; con un amigo, su cámara (y la tuya, chiquita, en la esquina) */
+  body.phone #rivalCard { top: var(--ph-cy); left: 50%; transform: translate(-50%, -50%); min-width: 0; width: min(300px, calc(100% - 40px)); padding: 10px 12px; gap: 10px; z-index: 6; }
+  body.phone #rivalCard .av { width: 40px; height: 40px; }
+  body.phone #rivalCard .tx b { font-size: 15px; } body.phone #rivalCard .tx span { font-size: 14px; }
+  body.phone.net #rivalCard { top: calc(var(--ph-top) - 44px); left: 10px; width: auto; max-width: calc(100% - 40px - var(--ph-self) * .75); transform: none; padding: 5px 12px; gap: 8px; }
+  body.phone.net #rivalCard .av, body.phone.net #rivalMute { display: none; }
+  body.phone.net #rivalCard .tx b { font-size: 13px; } body.phone.net #rivalCard .tx span { font-size: 12px; }
+  #phoneRemote { display: none; }
+  body.phone.net.started #phoneRemote { display: block; position: fixed; z-index: 2; left: 0; top: 0; width: 100%; height: var(--ph-top); object-fit: cover;
+    background: radial-gradient(120% 100% at 50% 40%, #2a2018, #0d0a08 75%);
+    -webkit-mask-image: linear-gradient(#000 calc(100% - 18px), transparent); mask-image: linear-gradient(#000 calc(100% - 18px), transparent); }
+  body.phone #selfView { display: none; position: fixed; z-index: 6; right: 10px; top: calc(var(--ph-top) - var(--ph-self) - 12px); height: var(--ph-self); width: calc(var(--ph-self) * .75);
+    object-fit: cover; transform: scaleX(-1); border-radius: 12px; border: 1px solid rgba(243,234,217,.35); box-shadow: 0 10px 24px rgba(0,0,0,.45); background: #111; }
+  body.phone.withSelf.started #selfView { display: block; }
+
+  /* sobre la mesa: qué se cantó, el cartel grande y los avisos */
+  body.phone #cantoState { top: calc(var(--ph-top) + 10px); max-width: calc(100% - 24px); font-size: 12.5px; padding: 6px 12px; white-space: normal; text-align: center; z-index: 6; }
   body.phone #cantoState b { font-size: 14px; }
-  body.phone.net #cantoState { top: calc(var(--phone-top) + 6px); max-width: calc(100% - 32px); }
-  body.phone #cantoBanner { top: 34%; width: calc(100% - 24px); }
+  body.phone.four #cantoState { top: auto; bottom: calc(var(--ph-ctl) + 54px); }   /* de a 4, arriba están los nombres y lo que dicen */
+  body.phone #cantoBanner { top: var(--ph-mid); width: calc(100% - 24px); }
   body.phone #cantoBanner.big .plate { padding: 12px 18px 14px; }
   body.phone #cantoBanner.big b { font-size: clamp(42px, 13vw, 64px); }
-  /* con un amigo: su video arriba, como en una videollamada; el tuyo chiquito en la esquina */
-  #phoneRemote { display: none; }
-  body.phone.net.started #phoneRemote { display: block; position: fixed; z-index: 2; left: 10px; right: 10px; top: calc(max(8px, env(safe-area-inset-top)) + 52px);
-    height: calc(var(--phone-top) - 60px); width: calc(100% - 20px); object-fit: cover; border-radius: 16px; background: #15100c;
-    box-shadow: 0 14px 30px rgba(0,0,0,.5), 0 0 0 1px rgba(243,234,217,.14); }
-  body.phone.net.started:not(.hasRemote) #phoneRemote { background: radial-gradient(circle at 50% 45%, #2a2018, #0d0a08); }
-  body.phone #selfView { display: none; position: fixed; z-index: 4; right: 18px; top: calc(var(--phone-top) - 118px); width: 72px; height: 96px; object-fit: cover;
-    transform: scaleX(-1); border-radius: 12px; border: 1px solid rgba(243,234,217,.35); box-shadow: 0 10px 24px rgba(0,0,0,.45); background: #111; }
-  body.phone.withSelf.started #selfView { display: block; }
-  /* abajo: el turno, los cantos y tus cartas */
-  body.phone #turnArc { display: none !important; }
-  body.phone #phoneTime { display: none; position: fixed; z-index: 6; left: 12px; right: 12px; bottom: calc(var(--phone-panel) - 6px); height: 4px; border-radius: 4px; background: rgba(20,15,11,.6); overflow: hidden; }
-  body.phone.started #phoneTime.on { display: block; }
-  body.phone #phoneTime i { display: block; height: 100%; width: 100%; background: rgba(243,234,217,.45); transition: width .25s linear; }
-  body.phone #phoneTime.mine i { background: var(--gold2); box-shadow: 0 0 8px rgba(227,180,90,.7); }
-  body.phone #phoneTime.low i { background: #e0614f; }
-  body.phone #phoneTurn { display: none; position: fixed; z-index: 6; left: 12px; right: 12px; bottom: calc(var(--phone-panel) + 4px); align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--ink-dim); }
-  body.phone.started #phoneTurn { display: flex; }
-  body.phone #phoneTurn b { font: 700 16px var(--serif); color: var(--ink); letter-spacing: .02em; }
-  body.phone #phoneTurn.mine b { color: var(--gold1); }
-  body.phone #phoneTurn .r { display: flex; align-items: center; gap: 8px; }
-  body.phone #phoneTurn .tag { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; border: 1px solid rgba(227,180,90,.45); color: var(--gold1); }
-  body.phone #phoneTurn button { min-width: 36px; min-height: 32px; border-radius: 10px; border: 1px solid var(--glass-line); background: rgba(20,15,11,.75); color: var(--ink); display: grid; place-items: center; }
-  body.phone #phoneTurn button svg { width: 12px; height: 12px; fill: currentColor; }
-  body.phone #cantoDock { left: 8px; right: 8px; bottom: calc(env(safe-area-inset-bottom) + 182px); align-items: stretch; gap: 6px; }
-  body.phone #cantoToggle { display: none; }
-  body.phone #cantoDock.collapsed #cantoBar { opacity: 1; transform: none; pointer-events: auto; }
-  body.phone #cantoBar { overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; gap: 6px; padding: 6px; max-width: 100%; }
-  body.phone #cantoBar::-webkit-scrollbar { display: none; }
-  body.phone #cantoBar .grp { display: flex; gap: 6px; flex: 0 0 auto; }
-  body.phone #cantoBar button { flex: 0 0 auto; min-height: 42px; padding: 8px 12px; font-size: 12.5px; }
-  body.phone #cantoBar button.sm { padding: 8px 10px; }
-  body.phone #voiceLine { max-width: 100%; font-size: 12px; padding: 4px 10px 4px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  body.phone #cantoStatus { display: none; }
-  body.phone #tantosBar { flex-wrap: wrap; }
-  body.phone #hint { bottom: calc(var(--phone-panel) + 34px) !important; max-width: calc(100% - 24px); font-size: 14px !important; text-align: center; white-space: normal; }
-  #phoneHand { display: none; }
-  body.phone.started #phoneHand { display: flex; position: fixed; z-index: 5; left: 0; right: 0; bottom: 0; height: calc(176px + env(safe-area-inset-bottom));
-    padding: 6px 10px env(safe-area-inset-bottom); justify-content: center; align-items: flex-start; gap: 10px;
-    background: linear-gradient(180deg, rgba(12,9,7,0) 0%, rgba(12,9,7,.86) 22%, #0e0b08 60%); }
-  body.phone #phoneHand::before { content: ''; position: fixed; left: 0; right: 0; bottom: 0; height: calc(var(--phone-panel) + 10px); z-index: -1; pointer-events: none;
-    background: linear-gradient(180deg, rgba(12,9,7,0) 0%, rgba(12,9,7,.82) 28%, #0e0b08 70%); }
-  #phoneHand button { position: relative; flex: 0 1 108px; aspect-ratio: 61 / 94.5; max-height: 162px; padding: 0; border: 0; border-radius: 9px; background: #f4ecdc; overflow: hidden;
-    box-shadow: 0 12px 24px rgba(0,0,0,.5), 0 0 0 1px rgba(0,0,0,.25); transform: translateY(0) rotate(calc((var(--i) - (var(--n) - 1) / 2) * 3deg));
-    transition: transform .18s cubic-bezier(.2,.9,.25,1), filter .25s, opacity .18s; touch-action: manipulation; }
-  #phoneHand button img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; -webkit-user-select: none; user-select: none; }
-  #phoneHand:not(.wait) button { transform: translateY(-6px) rotate(calc((var(--i) - (var(--n) - 1) / 2) * 3deg)); box-shadow: 0 16px 28px rgba(0,0,0,.55), 0 0 0 2px rgba(227,180,90,.55); }
-  #phoneHand:not(.wait) button:active { transform: translateY(-14px) scale(1.03); }
-  #phoneHand.wait button { filter: brightness(.62) saturate(.8); }
-  #phoneHand button.go { transform: translateY(-140px) scale(.7); opacity: 0; transition: transform .17s ease-in, opacity .17s ease-in; }
+  body.phone #hint { bottom: calc(var(--ph-ctl) + 8px) !important; max-width: calc(100% - 24px); font-size: 13.5px !important; text-align: center; white-space: normal; z-index: 7; }
+
+  /* abajo, sobre el paño: qué te toca (o quiero / no quiero, o tus tantos), los cantos y tus cartas */
+  #phoneCtl { display: none; }
+  body.phone.started #phoneCtl { display: flex; flex-direction: column; gap: 6px; position: fixed; z-index: 5; left: 0; right: 0; bottom: 0;
+    padding: 0 10px max(8px, env(safe-area-inset-bottom)); pointer-events: none; }
+  #phoneCtl > * { pointer-events: auto; }
+  #phoneStatus { position: relative; height: 40px; display: flex; }
+  #phoneStatus > div { display: none; flex: 1; align-items: center; gap: 8px; min-width: 0; }
+  #phoneStatus.m-turn .turn, #phoneStatus.m-answer .answer, #phoneStatus.m-tantos .tantos { display: flex; }
+  #phoneStatus .turn { justify-content: space-between; padding: 0 12px; border-radius: 12px; background: rgba(13,10,8,.62); border: 1px solid var(--glass-line); backdrop-filter: blur(8px);
+    font-size: 13px; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+  #phoneStatus .turn .l { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  #phoneStatus .turn b { font: 700 16px var(--serif); color: var(--ink); letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #phoneStatus.mine .turn b { color: var(--gold1); }
+  #phoneStatus.low .turn .t { color: #f08a7a; }
+  #phoneStatus .tag { font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; border: 1px solid rgba(227,180,90,.45); color: var(--gold1); white-space: nowrap; }
+  #phoneStatus .bar { display: none; position: absolute; left: 12px; right: 12px; bottom: 0; height: 3px; border-radius: 3px; background: rgba(243,234,217,.12); overflow: hidden; pointer-events: none; }
+  #phoneStatus.timed .bar { display: block; }
+  #phoneStatus:not(.m-turn) .bar { bottom: -5px; }
+  #phoneStatus .bar i { display: block; height: 100%; width: 100%; background: rgba(243,234,217,.5); transition: width .25s linear; }
+  #phoneStatus.mine .bar i { background: var(--gold2); box-shadow: 0 0 8px rgba(227,180,90,.7); }
+  #phoneStatus.low .bar i { background: #e0614f; }
+  #phoneStatus .answer button, #phoneStatus .tantos button { flex: 1; min-width: 0; height: 100%; border-radius: 12px; font: 700 14px var(--sans, system-ui); letter-spacing: .07em; text-transform: uppercase;
+    color: #2a1a08; border: 1px solid #f0c674; background: linear-gradient(180deg, #f7dc94, #e0ad52); box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 6px 16px rgba(0,0,0,.35); transition: transform .1s, filter .15s; }
+  #phoneStatus .answer button.no { color: #fff1ec; border-color: #d1584b; background: linear-gradient(180deg, #c8463a, #8e2219); box-shadow: inset 0 1px 0 rgba(255,200,190,.3), 0 6px 16px rgba(0,0,0,.35); }
+  #phoneStatus .answer button:active, #phoneStatus .tantos button:active { transform: translateY(1px) scale(.98); filter: brightness(1.08); }
+  #phoneStatus .tantos small { flex: none; max-width: 36%; font-size: 12px; color: var(--ink); line-height: 1.2; padding: 0 2px; text-shadow: 0 1px 6px rgba(0,0,0,.8); }
+  #phoneStatus .tantos button { font-size: 14px; text-transform: none; letter-spacing: .01em; }
+  #phoneStatus .tantos button.good { color: var(--ink); background: rgba(20,15,11,.82); border-color: var(--glass-line); box-shadow: 0 6px 16px rgba(0,0,0,.3); }
+  #phoneStatus .tantos button[hidden] { display: none; }
+  #phoneCantos { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; height: 40px; }
+  #phoneCantos button { min-width: 0; padding: 0 2px; border-radius: 10px; border: 1px solid #a8692f; color: #fff3dc; white-space: nowrap; overflow: hidden;
+    font: 700 clamp(10.5px, 3.05vw, 12.5px) var(--sans, system-ui); letter-spacing: .03em; text-transform: uppercase; text-shadow: 0 1px 0 rgba(0,0,0,.35);
+    background: linear-gradient(180deg, #c97a3a, #9a5422); box-shadow: inset 0 1px 0 rgba(255,225,180,.45), 0 2px 0 #5a2f12, 0 6px 14px rgba(0,0,0,.3); transition: filter .15s, opacity .2s, transform .1s; }
+  #phoneCantos button[hidden] { display: none; }
+  #phoneCantos button:disabled { opacity: .34; filter: saturate(.55); box-shadow: inset 0 1px 0 rgba(255,225,180,.3); }
+  #phoneCantos button:active:not(:disabled) { transform: translateY(1px); filter: brightness(1.12); }
+  #phoneCantos button.pulse { animation: glow 1.3s ease-in-out infinite; }
+  #phoneHand { display: flex; justify-content: center; align-items: flex-end; gap: 8px; height: calc(var(--ph-card) + 10px); }
+  #phoneHand button { position: relative; flex: none; height: var(--ph-card); width: calc(var(--ph-card) * .6455); padding: 0; border: 0; border-radius: calc(var(--ph-card) * .06);
+    background: #f4ecdc; overflow: hidden; transform: rotate(var(--r)) translateY(var(--y));
+    box-shadow: 0 12px 22px rgba(0,0,0,.42), 0 2px 5px rgba(0,0,0,.35), 0 0 0 1px rgba(0,0,0,.22);
+    transition: transform .18s cubic-bezier(.2,.9,.25,1), filter .25s, opacity .18s, box-shadow .2s; }
+  #phoneHand button img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  #phoneHand:not(.wait) button { transform: rotate(var(--r)) translateY(calc(var(--y) - 8px)); box-shadow: 0 16px 28px rgba(0,0,0,.5), 0 0 0 2px rgba(227,180,90,.65); }
+  #phoneHand:not(.wait) button:active { transform: rotate(var(--r)) translateY(calc(var(--y) - 16px)) scale(1.03); }
+  #phoneHand.wait button { filter: brightness(.74) saturate(.85); }
+  #phoneHand button.go { transform: translateY(-160px) scale(.7) !important; opacity: 0; transition: transform .17s ease-in, opacity .17s ease-in; }
   #phoneHand button.nope { animation: nope .32s; }
   @keyframes nope { 25% { translate: -6px 0; } 50% { translate: 6px 0; } 75% { translate: -3px 0; } }
+
+  #intro.invited #optsToggle { display: none !important; }
+  /* teléfonos angostos (320–359 px): la barra de arriba, más compacta */
+  @media (max-width: 359px) {
+    body.phone #phoneScore { padding: 0 9px; gap: 6px; letter-spacing: .04em; font-size: 10.5px; }
+    body.phone #phoneScore b { font-size: 17px; }
+    body.phone #phoneScore #bazas { padding-left: 7px; gap: 4px; }
+    body.phone #bazas u { width: 9px; height: 9px; }
+    body.phone #hudTop button { width: 36px; height: 36px; }
+  }
+  /* cuadros (invitar, final, pausa) */
   body.phone #lobby, body.phone #final, body.phone #pausa { background: rgba(13,10,8,.94); }
   body.phone #lobby .box, body.phone #final .box, body.phone #pausa .box { width: calc(100% - 28px); padding: 24px 18px; }
   body.phone #lobby h2, body.phone #final h2 { font-size: 30px; }
-  body.phone #lobbyLinkRow { flex-direction: column; } body.phone #lobbyLinkRow input { font-size: 13px; } body.phone #lobbyLinkRow button { min-height: 48px; }
+  body.phone #lobbyLinkRow { flex-direction: column; } body.phone #lobbyLinkRow input { font-size: 16px; } body.phone #lobbyLinkRow button { min-height: 48px; }
+  /* de a 4: los nombres, compactos */
   body.phone .seatTag small { display: none; }
   body.phone .seatTag .plate { padding: 4px 10px 4px 4px; font-size: 13px; gap: 6px; }
   body.phone .seatTag .av { width: 24px; height: 24px; font-size: 12px; }
@@ -2719,7 +2772,7 @@ updateCamBasis();
 // ¿Se abrió desde un teléfono? (o con ?celular en el link): modo celular, sin gestos (ver phone.js)
 const IS_PHONE = new URLSearchParams(location.search).has('celular')
   || (window.matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 600);
-const PHONE_MODE = { net: false, four: false };   // lo actualiza phone.js (con un amigo / de a 4)
+const PHONE_MODE = { net: false, four: false, st: 0, sb: 0 };   // lo actualiza phone.js (con un amigo / de a 4 / bordes de la pantalla)
 const View = {
   ASPECT: 1.6, RIVAL_H: 0.53,       // RIVAL_H: alto del video del rival (hasta un poco debajo del borde de la mesa)
   baseCam: camera.clone(), zoom: 1, until: 0, focus: { x: 0.5, y: 0.62 }, fw: 1, fh: 1, ox: 0, oy: 0, vw: 1, vh: 1,
@@ -2730,27 +2783,42 @@ const View = {
     else { this.fh = vh; this.fw = vh * this.ASPECT; this.ox = (vw - this.fw) / 2; this.oy = 0; }
     this.apply();
   },
-  // celular parado: arriba el rival (su video, o el cartel de la compu), al medio la zona de juego de la mesa
-  // encuadrada de cerca (para que las cartas jugadas se lean), abajo tus cartas
+  // celular parado: arriba el lugar del rival (su cámara o el cartel de la compu), con el borde de la mesa justo debajo;
+  // la mesa encuadrada de cerca para que las cartas jugadas se lean, y abajo, sobre el paño, tus cartas y los cantos
   phoneLayout(vw, vh) {
     document.body.classList.toggle('landscape', vw > vh);
     if (vw > vh) return false;
-    const net = PHONE_MODE.net, four = PHONE_MODE.four;
-    const topBar = 52, reserved = net ? topBar + Math.round(Math.min(230, vh * 0.27)) + 8 : four ? 96 : 150;
-    const panel = Math.round(Math.min(330, Math.max(276, vh * 0.36)));
-    document.documentElement.style.setProperty('--phone-panel', `${panel}px`);
-    document.documentElement.style.setProperty('--phone-top', `${reserved}px`);
-    // la zona donde caen las cartas, proyectada en el cuadro de la mesa (0..1)
-    const pts = four ? [[-0.29, -0.12], [0.29, -0.12], [0, -0.27], [0, 0.03]] : [[-0.17, -0.15], [0.17, -0.15], [-0.17, 0.01], [0.17, 0.01]];
-    let x0 = 1, x1 = 0, y0 = 1, y1 = 0;
-    for (const [x, z] of pts) { const p = new V3(x, 0, z).project(this.baseCam), nx = (p.x + 1) / 2, ny = (1 - p.y) / 2; x0 = Math.min(x0, nx); x1 = Math.max(x1, nx); y0 = Math.min(y0, ny); y1 = Math.max(y1, ny); }
-    const freeTop = reserved, freeBot = vh - panel + 10, freeH = Math.max(120, freeBot - freeTop);
-    let fw = (vw * 0.94) / (x1 - x0);
-    if ((y1 - y0) * (fw / this.ASPECT) > freeH * 0.92) fw = (freeH * 0.92 / (y1 - y0)) * this.ASPECT;
-    const fh = fw / this.ASPECT;
-    this.fw = fw; this.fh = fh;
-    this.ox = vw / 2 - ((x0 + x1) / 2) * fw;
-    this.oy = (freeTop + freeBot) / 2 - ((y0 + y1) / 2) * fh;
+    const four = PHONE_MODE.four, st = PHONE_MODE.st || 0, sb = PHONE_MODE.sb || 0, RIM = 0.497;   // RIM: donde empieza la madera, en la foto de la mesa
+    // tus cartas: lo más grandes que se pueda sin comerse la mesa
+    const card = Math.round(Math.max(96, Math.min(178, vh * 0.215, (vw - 36) / 3 / 0.6455)));
+    const ctl = Math.max(8, sb) + card + 10 + 6 + 40 + 6 + 40;        // tus cartas + cantos + qué te toca
+    const bottom = vh - ctl - 8;                                       // hasta acá llega la zona de juego
+    const proj = (pts) => {
+      let x0 = 1, x1 = 0, y0 = 1, y1 = 0;
+      for (const [x, z] of pts) { const p = new V3(x, 0, z).project(this.baseCam), nx = (p.x + 1) / 2, ny = (1 - p.y) / 2; x0 = Math.min(x0, nx); x1 = Math.max(x1, nx); y0 = Math.min(y0, ny); y1 = Math.max(y1, ny); }
+      return { x0, x1, y0, y1 };
+    };
+    let R, fw;
+    if (!four) {
+      // de a 2: el borde de la mesa queda justo debajo del lugar del rival; si sobra alto, ese lugar crece (hasta 30 %).
+      // Las cartas jugadas van de x ±0,18 (1ª baza a la izquierda, 3ª a la derecha), más media carta un poco girada.
+      const { x0, x1, y1 } = proj([[-0.222, -0.15], [0.222, -0.15], [-0.222, 0.014], [0.222, 0.014]]);
+      const R0 = st + Math.round(Math.max(112, Math.min(200, vh * 0.22)));
+      fw = Math.min((vw * 0.97) / (x1 - x0), ((bottom - R0) / (y1 - RIM)) * this.ASPECT);
+      const fh = fw / this.ASPECT, slack = bottom - R0 - (y1 - RIM) * fh;
+      R = R0 + Math.max(0, Math.min(slack, vh * 0.3 - R0));
+      this.ox = vw / 2 - ((x0 + x1) / 2) * fw; this.oy = R - RIM * fh;
+    } else {
+      // de a 4: no hay cámara; la mesa entera, centrada entre la barra de arriba y tus cartas
+      const { x0, x1, y0, y1 } = proj([[-0.3, -0.12], [0.3, -0.12], [0, -0.28], [0, 0.03]]);
+      R = st + 56;
+      fw = Math.min((vw * 0.96) / (x1 - x0), ((bottom - R) / (y1 - y0)) * this.ASPECT);
+      const fh = fw / this.ASPECT;
+      this.ox = vw / 2 - ((x0 + x1) / 2) * fw; this.oy = (R + bottom) / 2 - ((y0 + y1) / 2) * fh;
+    }
+    this.fw = fw; this.fh = fw / this.ASPECT;
+    const self = Math.max(56, Math.min(100, R - st - 66)), css = document.documentElement.style;
+    for (const [k, v] of [['--ph-top', R], ['--ph-ctl', ctl], ['--ph-card', card], ['--ph-mid', R + (bottom - R) * 0.42], ['--ph-self', self], ['--ph-cy', (st + 48 + R) / 2]]) css.setProperty(k, `${Math.round(v)}px`);
     return true;
   },
   apply() {
@@ -2821,6 +2889,7 @@ function drawRivalPlaceholder() {
 }
 const blurCanvas = makeCanvas(48, 27), blurCtx = blurCanvas.getContext('2d');
 function drawRivalFrame(video, holderLm, aspect, nCards) {
+  if (IS_PHONE) return;   // en el celular el video de tu amigo va en su propio lugar, arriba (phone.js)
   const W = rivalCanvas.width, H = rivalCanvas.height, x = rivalCtx;
   const vw = video.videoWidth || video.naturalWidth, vh = video.videoHeight || video.naturalHeight;
   const va = vw / vh || 16 / 9;
@@ -2883,7 +2952,7 @@ const qFlatUp = (yaw) => qAxis(AY, yaw).multiply(qAxis(AX, -Math.PI / 2));      
 const qFlatDown = (yaw) => qAxis(AY, yaw).multiply(qAxis(AX, Math.PI / 2));      // boca abajo
 
 // Mazo sobre la mesa (a la derecha) y columnas de cada baza (mi carta adelante, la del rival atrás)
-const DECK_POS = new V3(0.3, 0, -0.15);
+const DECK_POS = IS_PHONE ? new V3(0.215, 0, -0.2) : new V3(0.3, 0, -0.15);
 const TABLE_SCALE = 1.2;     // las cartas jugadas se ven un poco más grandes, para leerlas bien desde tu lugar
 const SLOT = (owner, k) => Mesa4.on ? slot4(owner, k) : ({ x: (k - 1) * 0.15 + (owner === 'yo' ? 0.027 : -0.027), z: owner === 'yo' ? -0.047 : -0.093 });
 const deckMesh = new THREE.Group(); scene.add(deckMesh);
@@ -2932,9 +3001,15 @@ const deckMesh = new THREE.Group(); scene.add(deckMesh);
   deckMesh.userData = { block, tops, blockH, layer, blockGeo };
 }
 // El mazo queda a la derecha del que repartió: así se ve quién da la próxima (reparte el pie; la próxima, el otro)
-const DECK_SPOT = { yo: { x: 0.3, z: -0.07, yaw: 0.35 }, rival: { x: -0.3, z: -0.23, yaw: 0.35 + Math.PI } };
+const DECK_SPOT = IS_PHONE
+  // en el celular la mesa se ve angosta: el mazo descansa más adentro y más al fondo, para que se vea entero
+  ? { yo: { x: 0.215, z: -0.2, yaw: 0.35 }, rival: { x: -0.215, z: -0.21, yaw: 0.35 + Math.PI } }
+  : { yo: { x: 0.3, z: -0.07, yaw: 0.35 }, rival: { x: -0.3, z: -0.23, yaw: 0.35 + Math.PI } };
 // delante de cada uno, donde se mezcla y se reparte (vos lo ves abajo, en primera persona; el rival, enfrente)
-const DECK_FRONT = { yo: { x: 0, z: 0.035, yaw: 0 }, rival: { x: 0, z: -0.22, yaw: Math.PI } };
+const DECK_FRONT = IS_PHONE
+  // y cuando das vos, mezclás un poco más adelante (si no, quedaría tapado por tus cartas)
+  ? { yo: { x: 0, z: -0.03, yaw: 0 }, rival: { x: 0, z: -0.22, yaw: Math.PI } }
+  : { yo: { x: 0, z: 0.035, yaw: 0 }, rival: { x: 0, z: -0.22, yaw: Math.PI } };
 // de a 4: delante y a la derecha de cada lugar (sin pisar las filas de cartas jugadas ni la hojita)
 const DECK_FRONT4 = { yo: { x: 0, z: 0.035, yaw: 0 }, der: { x: 0.31, z: -0.12, yaw: Math.PI / 2 }, frente: { x: 0, z: -0.25, yaw: Math.PI }, izq: { x: -0.31, z: -0.12, yaw: -Math.PI / 2 } };
 const DECK_SPOT4 = { yo: { x: 0.2, z: 0.07, yaw: 0.3 }, der: { x: 0.34, z: -0.3, yaw: Math.PI / 2 + 0.35 }, frente: { x: -0.17, z: -0.31, yaw: Math.PI + 0.35 }, izq: { x: -0.33, z: 0.06, yaw: -Math.PI / 2 + 0.35 } };
@@ -5048,14 +5123,18 @@ const Mesa4 = {
 
 /* ==========================================================================
    MODO CELULAR — la misma página, cuando se abre desde un teléfono (o con ?celular en el link).
-   Sin gestos: tus 3 cartas grandes abajo, se tiran tocándolas. La cámara es solo para verse con tu amigo
-   (no se carga el reconocimiento de manos) y el micrófono sirve para hablar y para cantar en voz alta.
+   Sin gestos: la mesa ocupa toda la pantalla; arriba, el lugar del rival (su cámara o la compu);
+   abajo, sobre el paño, tus 3 cartas (se tiran tocándolas), los cantos y qué te toca.
+   La cámara es solo para verse con tu amigo y el micrófono sirve para hablar y para cantar en voz alta.
    ========================================================================== */
+const PAUSE_SVG = '<svg viewBox="0 0 10 10"><rect x="1.6" y="0.8" width="2.2" height="8.4" rx="0.8"/><rect x="6.2" y="0.8" width="2.2" height="8.4" rx="0.8"/></svg>';
+const PLAY_SVG = '<svg viewBox="0 0 10 10"><path d="M2.5 1.2 L8.6 5 L2.5 8.8 Z"/></svg>';
 const Phone = {
-  on: IS_PHONE, ids: '', playable: null, flying: null, stream: null,
+  on: IS_PHONE, ids: '', playable: null, flying: null, stream: null, cls: '', vt: undefined,
   init() {
     if (!this.on) return;
     document.body.classList.add('phone');
+    this.insets();
     // textos del inicio pensados para el teléfono
     $('lead').textContent = INVITE ? 'Te invitaron a una partida de truco. Activá la cámara y el micrófono para verse y hablar.'
       : 'Tocá tus cartas para tirarlas y cantá con los botones o en voz alta. Con un amigo, se ven y se escuchan.';
@@ -5065,15 +5144,41 @@ const Phone = {
     $('startLabel').textContent = INVITE ? 'Unirme a la partida' : +settings.jugadores === 4 ? 'De a 4 con la compu' : 'Contra la computadora';
     $('startBtn').onclick = () => this.begin(INVITE ? 'guest' : 'bot');
     $('friendBtn').onclick = () => this.begin('host');
-    // tu mano: tres cartas grandes
-    const hand = document.createElement('div'); hand.id = 'phoneHand'; hand.setAttribute('aria-label', 'Tus cartas');
-    document.body.appendChild(hand); this.hand = hand;
-    const bar = document.createElement('div'); bar.id = 'phoneTime'; bar.innerHTML = '<i></i>'; document.body.appendChild(bar);
-    const score = document.createElement('div'); score.id = 'phoneScore'; document.body.appendChild(score); this.score = score;
-    const turnRow = document.createElement('div'); turnRow.id = 'phoneTurn';
-    turnRow.innerHTML = '<b></b><span class="r"><span class="tag" hidden>Sos mano</span><span class="t"></span><button aria-label="Pausar"><svg viewBox="0 0 10 10"><rect x="1.6" y="0.8" width="2.2" height="8.4" rx="0.8"/><rect x="6.2" y="0.8" width="2.2" height="8.4" rx="0.8"/></svg></button></span>';
-    turnRow.querySelector('button').onclick = () => $('pauseBtn').click();
-    document.body.appendChild(turnRow); this.turnRow = turnRow;
+    // las opciones, plegadas en una línea que dice cómo está todo (así el inicio entra en la pantalla)
+    const opts = $('opts'), tg = document.createElement('button');
+    tg.id = 'optsToggle'; tg.type = 'button'; tg.setAttribute('aria-expanded', 'false'); tg.setAttribute('aria-controls', 'opts');
+    tg.innerHTML = 'Opciones<span></span><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
+    opts.before(tg);
+    tg.onclick = () => { const o = !opts.classList.contains('open'); opts.classList.toggle('open', o); tg.setAttribute('aria-expanded', String(o)); };
+    opts.addEventListener('click', () => setTimeout(() => this.optsSummary(), 0));
+    this.optsSummary();
+    // el paño sigue hasta abajo de la pantalla
+    const ext = document.createElement('img'); ext.id = 'tableExt'; ext.alt = ''; ext.src = window.TRUCO_ASSETS?.mesa || $('tableImg').src; $('world').appendChild(ext);
+    // abajo: qué te toca, los cantos y tus cartas
+    const ctl = document.createElement('div'); ctl.id = 'phoneCtl';
+    ctl.innerHTML = `<div id="phoneStatus" class="m-turn" role="status">
+        <div class="turn"><span class="l"><b></b><span class="tag" hidden>Sos mano</span></span><span class="t"></span></div>
+        <div class="answer"><button class="no" data-a="noquiero">No quiero</button><button data-a="quiero">Quiero</button></div>
+        <div class="tantos"><small></small><button class="say"></button><button class="good">Son buenas</button></div>
+        <span class="bar"><i></i></span></div>
+      <div id="phoneCantos">${['envido', 'real', 'falta', 'truco', 'flor', 'mazo'].map((k) => `<button data-src="${k}" disabled></button>`).join('')}</div>
+      <div id="phoneHand" aria-label="Tus cartas"></div>`;
+    document.body.appendChild(ctl);
+    this.status = $('phoneStatus'); this.hand = $('phoneHand'); this.cantos = $('phoneCantos');
+    // los botones del celular usan los mismos de la compu (que siguen ocultos): así valen las mismas reglas
+    const q = (s) => $('cantoBar').querySelector(s);
+    this.src = { envido: q('[data-k=envido]'), real: q('[data-k=real]'), falta: q('[data-k=falta]'), truco: $('trucoBtn'), flor: $('florBtn'), mazo: q('[data-k=mazo]'), quiero: q('[data-k=quiero]'), noquiero: q('[data-k=noquiero]') };
+    this.cantos.addEventListener('click', (e) => { const b = e.target.closest('button[data-src]'); if (b && !b.disabled) { this.buzz(8); this.src[b.dataset.src].click(); } });
+    this.status.querySelector('.answer').addEventListener('click', (e) => { const b = e.target.closest('button[data-a]'); if (b) { this.buzz(8); this.src[b.dataset.a].click(); } });
+    this.status.querySelector('.say').onclick = () => $('tantosSay').click();
+    this.status.querySelector('.good').onclick = () => $('tantosGood').click();
+    this.hand.addEventListener('click', (e) => { const b = e.target.closest('button[data-id]'); if (b) this.tap(b.dataset.id, b); });
+    // arriba: los puntos (y las bazas); el micrófono y la pausa
+    const score = document.createElement('div'); score.id = 'phoneScore'; score.innerHTML = '<span class="pts"></span>'; document.body.appendChild(score); this.score = score.firstChild;
+    score.appendChild($('bazas'));   // las bazas de esta mano, al lado de los puntos
+    const pz = document.createElement('button'); pz.id = 'phonePause'; pz.className = 'ghost'; pz.setAttribute('aria-label', 'Pausar'); pz.innerHTML = PAUSE_SVG;
+    pz.onclick = (e) => { e.stopPropagation(); $('pauseBtn').click(); }; $('hudTop').appendChild(pz); this.pause = pz;
+    // el lugar del rival: el video de tu amigo; el tuyo, chiquito en la esquina
     const remote = document.createElement('video'); remote.id = 'phoneRemote'; remote.muted = true; remote.playsInline = true; remote.setAttribute('playsinline', ''); document.body.appendChild(remote); this.remote = remote;
     const self = document.createElement('video'); self.id = 'selfView'; self.muted = true; self.playsInline = true; self.setAttribute('playsinline', ''); document.body.appendChild(self); this.self = self;
     const turn = document.createElement('div'); turn.id = 'phoneRotate'; turn.className = 'overlay';
@@ -5084,8 +5189,22 @@ const Phone = {
       const lc = $('lobbyCopy'); lc.textContent = 'Compartir';
       lc.onclick = async () => { try { await navigator.share({ title: 'Truco', text: '¿Jugamos un truco? Entrá a este link:', url: $('lobbyLink').value }); } catch {} };
     }
-    hand.addEventListener('click', (e) => { const b = e.target.closest('button[data-id]'); if (b) this.tap(b.dataset.id, b); });
-    window.addEventListener('resize', () => View.layout());
+    document.addEventListener('touchstart', () => {}, { passive: true });   // en iPhone, para que el toque se note apenas apoyás el dedo
+    window.addEventListener('resize', () => { this.insets(); View.layout(); });
+    View.layout();
+  },
+  // los bordes que ocupan la isla y la barra de inicio del teléfono
+  insets() {
+    const pr = this.probe || (this.probe = Object.assign(document.createElement('div'), { style: 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)' }));
+    if (!pr.isConnected) document.body.appendChild(pr);
+    const cs = getComputedStyle(pr); PHONE_MODE.st = parseFloat(cs.paddingTop) || 0; PHONE_MODE.sb = parseFloat(cs.paddingBottom) || 0;
+  },
+  optsSummary() {
+    const sp = $('optsToggle')?.querySelector('span'); if (!sp) return;
+    const lab = (k) => $('opts').querySelector(`.seg[data-k="${k}"] button.on`)?.textContent || '';
+    const parts = [lab('target') && `a ${lab('target')}`, lab('flor') === 'Con' ? 'con flor' : 'sin flor', lab('jugadores').toLowerCase(), lab('dificultad').toLowerCase()];
+    sp.textContent = parts.filter(Boolean).join(' · ');
+    $('startLabel').textContent = INVITE ? 'Unirme a la partida' : +settings.jugadores === 4 ? 'De a 4 con la compu' : 'Contra la computadora';
   },
   // empezar sin reconocimiento de manos: cámara solo para tu amigo, micrófono para hablar y cantar
   async begin(mode) {
@@ -5106,6 +5225,7 @@ const Phone = {
     if (settings.voiceAuto && !Voice.on) Voice.start();
     this.keepAwake();
     proceed(mode);
+    View.layout();
     this.render(true);
   },
   // que la pantalla no se apague en medio de la partida
@@ -5113,6 +5233,8 @@ const Phone = {
     try { this.lock = await navigator.wakeLock?.request('screen'); } catch {}
     if (!this.awakeHooked) { this.awakeHooked = true; document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && UI.started) this.keepAwake(); }); }
   },
+  // una vibración cortita (en Android; el iPhone no la deja usar desde la página)
+  buzz(p) { try { navigator.vibrate?.(p); } catch {} },
   tap(id, btn) {
     if (this.flying) return;
     if (Director.paused) { UI.hint('La partida está en pausa.', 1600); return; }
@@ -5122,49 +5244,73 @@ const Phone = {
       UI.hint(why, 1600); return;
     }
     // la carta sube y se va a la mesa (la de 3D sale desde tu mano, abajo)
-    this.flying = id; btn.classList.add('go');
+    this.flying = id; btn.classList.add('go'); this.buzz(10);
     setTimeout(() => {
       Director.tryPlay(id, { x: 0, z: -0.9 }, 'lanzamiento');
       this.flying = null; this.render(true);
     }, 170);
   },
   canPlay() { return UI.started && !Director.paused && !Director.rivalBusy && !(Mesa4.on && Mesa4.busy) && game.canPlay('yo') && !Shuffle.anim && !Turn.dealing(); },
-  // tus cartas: se redibujan cuando cambian; se apagan si no es tu turno
   render(force = false) {
     if (!this.on || !UI.started) return;
+    // tus cartas: se redibujan cuando cambian; se apagan si no es tu turno
     const inHand = rig.cards.filter((c) => ['mano', 'mesa'].includes(c.mode) && game.hands.yo.some((h) => h.id === c.id));
     const defs = game.hands.yo.filter((h) => inHand.some((c) => c.id === h.id) || this.flying === h.id);
     const key = defs.map((d) => d.id).join(',');
     if (force || key !== this.ids) {
-      this.ids = key;
-      this.hand.innerHTML = defs.map((d, i) => `<button data-id="${d.id}" style="--i:${i};--n:${defs.length}" aria-label="${cardName(d)}"><img src="${cardURL(d)}" alt="${cardName(d)}" draggable="false"></button>`).join('');
+      this.ids = key; const n = defs.length;
+      this.hand.innerHTML = defs.map((d, i) => { const o = i - (n - 1) / 2; return `<button data-id="${d.id}" style="--r:${o * 4}deg;--y:${Math.abs(o) * 4}px" aria-label="${cardName(d)}"><img src="${cardURL(d)}" alt="${cardName(d)}" draggable="false"></button>`; }).join('');
     }
     const can = this.canPlay();
-    if (can !== this.playable) { this.playable = can; this.hand.classList.toggle('wait', !can); }
-    // barra del tiempo de turno
-    const tb = $('phoneTime'); const mine = Turn.who === 'yo';
-    tb.classList.toggle('on', !!Turn.who); tb.classList.toggle('mine', mine); tb.classList.toggle('low', mine && Turn.left <= 10);
-    tb.firstChild.style.width = `${Math.max(0, Math.min(1, Turn.left / (settings.turnSeconds || 60))) * 100}%`;
-    // de quién es el turno (el mismo texto que el reloj de la compu) y los puntos
-    const tr = this.turnRow, who = $('turnWho').textContent, time = Turn.who ? $('turnTime').textContent : '';
-    if (tr._w !== who + time + Turn.who + game.mano) {
-      tr._w = who + time + Turn.who + game.mano;
-      tr.querySelector('b').textContent = who; tr.querySelector('.t').textContent = time; tr.classList.toggle('mine', mine);
-      const tag = tr.querySelector('.tag'); tag.hidden = game.mano !== 'yo' || !!game.bazas?.length; 
+    if (can !== this.playable) { if (can && this.playable === false) this.buzz(15); this.playable = can; this.hand.classList.toggle('wait', !can); }
+    // la fila de arriba de los cantos: tu turno / quiero o no quiero / tus tantos
+    const S = this.src, answering = !S.quiero.disabled, tantos = $('tantosBar').classList.contains('on');
+    const mode = tantos ? 'm-tantos' : answering ? 'm-answer' : 'm-turn', mine = Turn.who === 'yo';
+    if (mode === 'm-answer' && this.mode !== 'm-answer') this.buzz([25, 40, 25]);
+    this.mode = mode;
+    const cls = [mode, mine ? 'mine' : '', mine && Turn.left <= 10 ? 'low' : '', Turn.who ? 'timed' : ''].filter(Boolean).join(' ');
+    if (cls !== this.cls) { this.cls = cls; this.status.className = cls; }
+    this.status.querySelector('.bar i').style.width = `${Math.max(0, Math.min(1, Turn.left / (settings.turnSeconds || 60))) * 100}%`;
+    const who = $('turnWho').textContent, time = Turn.who ? $('turnTime').textContent : '', manoTag = game.mano !== 'yo' || !!game.bazas?.length;
+    const tSig = who + '|' + time + '|' + manoTag;
+    if (this.tSig !== tSig) { this.tSig = tSig; const t = this.status.querySelector('.turn'); t.querySelector('b').textContent = who; t.querySelector('.t').textContent = time; t.querySelector('.tag').hidden = manoTag; }
+    if (tantos) {
+      const sigT = $('tantosLabel').textContent + '|' + $('tantosSay').textContent + '|' + $('tantosSay').style.display + '|' + $('tantosGood').style.display;
+      if (this.sigT !== sigT) {
+        this.sigT = sigT; const t = this.status.querySelector('.tantos');
+        t.querySelector('small').textContent = $('tantosLabel').textContent;
+        t.querySelector('.say').textContent = $('tantosSay').textContent; t.querySelector('.say').hidden = $('tantosSay').style.display === 'none';
+        t.querySelector('.good').hidden = $('tantosGood').style.display === 'none';
+      }
     }
+    // los cantos: los mismos que en la compu, en una sola fila que entra en la pantalla
+    for (const b of this.cantos.children) {
+      const o = S[b.dataset.src], hid = o.style.display === 'none', lab = o.textContent.replace('Vale cuatro', 'Vale 4'), pulse = o.classList.contains('pulse');
+      const sig = `${hid}|${lab}|${o.disabled}|${pulse}`;
+      if (b._sig !== sig) { b._sig = sig; b.hidden = hid; b.textContent = lab; b.disabled = o.disabled; b.classList.toggle('pulse', pulse); }
+    }
+    // la pausa y el micrófono
+    if (this.pause._p !== Director.paused) { this.pause._p = Director.paused; this.pause.innerHTML = Director.paused ? PLAY_SVG : PAUSE_SVG; this.pause.setAttribute('aria-label', Director.paused ? 'Reanudar' : 'Pausar'); }
+    const st = $('voiceLine').dataset.st; if ($('voiceBtn').dataset.st !== st) $('voiceBtn').dataset.st = st;
+    const vt = $('voiceText').innerHTML;
+    if (vt !== this.vt) { const first = this.vt === undefined; this.vt = vt; if (!first && vt.includes('“')) UI.hint($('voiceText').textContent, 2600); }
+    // los puntos
     const sc = `${game.scores.yo}-${game.scores.rival}`;
     if (this.score._s !== sc) { this.score._s = sc; this.score.innerHTML = `Nos <b>${game.scores.yo}</b><span class="sep"></span>Ellos <b>${game.scores.rival}</b>`; }
   },
   tick() {
     if (!this.on) return;
-    // tus cartas se ven abajo (en grande): las de 3D solo aparecen cuando vuelan a la mesa
+    // tus cartas se ven abajo, sobre el paño: las de 3D solo aparecen cuando vuelan a la mesa
     for (const c of rig.cards) {
       if (c.mode === 'mano' || c.mode === 'mesa') c.root.visible = false;
       else if (c.mode === 'vuelo' || c.mode === 'jugada' || c.mode === 'espera') c.root.visible = true;
     }
     const net = !!Net.role;
-    if (net !== PHONE_MODE.net || Mesa4.on !== PHONE_MODE.four) { PHONE_MODE.net = net; PHONE_MODE.four = Mesa4.on; document.body.classList.toggle('net', net); View.layout(); }
-    // el video de tu amigo, arriba (el sonido sale por el video original, este va en silencio)
+    if (net !== PHONE_MODE.net || Mesa4.on !== PHONE_MODE.four) {
+      PHONE_MODE.net = net; PHONE_MODE.four = Mesa4.on;
+      document.body.classList.toggle('net', net); document.body.classList.toggle('four', Mesa4.on); View.layout();
+    }
+    // el video de tu amigo, arriba (el sonido sale por el video original; este va en silencio)
     const src = Net.remoteVideo?.srcObject || null;
     if (this.remote.srcObject !== src) { this.remote.srcObject = src; if (src) this.remote.play().catch(() => {}); }
     document.body.classList.toggle('hasRemote', !!src);
@@ -5216,7 +5362,7 @@ function frame(now) {
 renderer.setAnimationLoop(frame);
 
 // Gancho para pruebas automatizadas (inyecta cuadros de manos sintéticas).
-window.__truco = { IA, IADiag, Bot, begin, deckState, Coach, Rig, Mesa4, Perfil, get game4() { return game; }, Net, Practice, Recorder, Shuffle, History, Options, Material, Lobby, scene, camera, screenOf: (id) => { const c = rig.cards.find((k) => k.id === id) || rig.rival.find((k) => k.id === id); const v = c.root.position.clone().project(camera), r = renderer.domElement.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; },
+window.__truco = { IA, IADiag, Bot, begin, View, V3, deckState, Coach, Rig, Mesa4, Perfil, get game4() { return game; }, Net, Practice, Recorder, Shuffle, History, Options, Material, Lobby, scene, camera, screenOf: (id) => { const c = rig.cards.find((k) => k.id === id) || rig.rival.find((k) => k.id === id); const v = c.root.position.clone().project(camera), r = renderer.domElement.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; },
   Mouse, pusher, renderCantos, RivalCard, View, Talk, Director, game, Bot, Calib, Anotador, Voice, Turn, Controller, machine, rig, runtime, settings, toggleDebug, intro: () => { $('intro').classList.add('hidden'); UI.started = true; Director.start(); },
   drawRival: (img, lm) => { drawRivalFrame(img, lm, 16 / 9, rig.cards.filter((c) => c.mode === 'mano').length); } };
 </script>
