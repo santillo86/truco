@@ -43,7 +43,9 @@ const Mesa4 = {
     const r = renderer.domElement.getBoundingClientRect(), a = game.actor();
     for (const [s, el] of Object.entries(this.tags)) {
       const t = SEAT_GEO[s].tag, v = new V3(t.x, 0.03, t.z).project(camera);
-      el.style.left = `${r.left + (v.x + 1) / 2 * r.width}px`; el.style.top = `${r.top + (1 - v.y) / 2 * r.height}px`;
+      // dentro de la pantalla (en el celular los de los costados quedarían afuera)
+      const half = (el.offsetWidth || 120) / 2 + 6, x = Math.min(innerWidth - half, Math.max(half, r.left + (v.x + 1) / 2 * r.width));
+      el.style.left = `${x}px`; el.style.top = `${Math.max(70, r.top + (1 - v.y) / 2 * r.height) + (IS_PHONE && s !== 'frente' ? 64 : 0)}px`;
       el.classList.toggle('turn', a === s && !Director.paused);
       const badge = el.querySelector('.badge'), lab = game.manoSeat === s ? 'Mano' : game.dealer === s ? 'Da' : '';
       badge.hidden = !lab; badge.textContent = lab;

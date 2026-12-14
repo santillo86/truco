@@ -371,6 +371,116 @@
   #final .stats .perfil { margin-top: 10px; color: var(--ink-dim); font-size: 13px; }
   /* ---- Aviso en el celular ---- */
   #phoneRow { display: flex; gap: 8px; margin: 14px 0 8px; } #phoneRow input { flex: 1; min-width: 0; }
+
+  /* =====================================================================
+     MODO CELULAR (body.phone): sin gestos, tus cartas abajo, tocar para tirar
+     ===================================================================== */
+  body.phone { --phone-panel: 300px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+  body.phone #statusPill, body.phone #hudTop #debugBtn, body.phone #practiceBtn, body.phone #mouseBtn, body.phone .steps, body.phone .rival-slot,
+  body.phone #debug, body.phone #iaDiag { display: none !important; }
+  /* inicio */
+  body.phone #intro { align-items: flex-start; overflow-y: auto; padding: max(30px, calc(env(safe-area-inset-top) + 14px)) 14px 28px; }
+  body.phone:not(.started) #hudTop, body.phone:not(.started) #phoneScore, body.phone:not(.started) #bazas { display: none !important; }
+  body.phone .intro-card { width: 100%; max-width: 440px; padding: 22px 16px 18px; margin: 0 auto; }
+  body.phone .logo { transform: scale(.82); transform-origin: center top; margin-bottom: -10px; }
+  body.phone .lead { font-size: 15.5px; line-height: 1.45; margin: 8px 4px 16px; }
+  body.phone .modes { flex-direction: column; gap: 10px; }
+  body.phone .modes button { width: 100%; justify-content: center; min-height: 52px; font-size: 15px; }
+  body.phone #opts { width: 100%; left: 0; transform: none; flex-direction: column; align-items: stretch; gap: 8px; margin-top: 16px; }
+  body.phone #opts .seg { display: flex; align-items: center; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; max-width: 100%; padding: 4px; }
+  body.phone #opts .seg::-webkit-scrollbar { display: none; }
+  body.phone #opts .seg em { flex: 0 0 auto; min-width: 64px; }
+  body.phone #opts .seg button { flex: 0 0 auto; padding: 8px 11px; font-size: 13px; }
+  body.phone .privacy { font-size: 12px; }
+  /* juego: arriba el rival y los puntos */
+  /* contra la compu: el lugar del video es para la compu (su nombre y lo que dice, en grande) */
+  body.phone #rivalCard { top: calc(max(8px, env(safe-area-inset-top)) + 64px); min-width: 0; width: min(310px, calc(100% - 32px)); left: 50%; padding: 10px 12px; gap: 10px; }
+  body.phone #rivalCard .av { width: 40px; height: 40px; }
+  body.phone #rivalCard .tx b { font-size: 15px; } body.phone #rivalCard .tx span { font-size: 14px; }
+  /* con un amigo: su video ocupa ese lugar; el nombre va arriba, entre los puntos y el micrófono */
+  body.phone.net #rivalCard { top: max(8px, env(safe-area-inset-top)); left: 164px; right: 54px; width: auto; min-height: 38px; transform: none; padding: 5px 10px; gap: 8px; }
+  body.phone.net #rivalCard .av { display: none; }
+  body.phone.net #rivalCard .tx b { font-size: 13px; } body.phone.net #rivalCard .tx span { font-size: 12px; }
+  body.phone #hudTop { top: max(8px, env(safe-area-inset-top)); right: 8px; gap: 4px; }
+  body.phone #hudTop button { font-size: 0; padding: 8px; min-width: 38px; min-height: 38px; justify-content: center; }
+  body.phone #hudTop button svg { width: 18px; height: 18px; margin: 0; }
+  body.phone #hudTop #resetBtn { display: none; }
+  body.phone #bazas { font-size: 11px; }
+  body.phone #bazas .lbl, body.phone #bazas .sep { display: none; }
+  body.phone #phoneScore { position: fixed; z-index: 4; left: 8px; top: calc(max(8px, env(safe-area-inset-top)) + 0px); display: flex; align-items: center; gap: 8px;
+    padding: 7px 11px; border-radius: 12px; background: rgba(20, 15, 11, .82); border: 1px solid var(--glass-line); backdrop-filter: blur(10px);
+    font: 600 12px var(--sans, system-ui); color: var(--ink-dim); letter-spacing: .06em; text-transform: uppercase; }
+  body.phone #phoneScore b { font: 700 19px var(--serif); color: var(--gold1); letter-spacing: 0; margin-left: 2px; }
+  body.phone #phoneScore .sep { width: 1px; height: 18px; background: rgba(243,234,217,.18); }
+  body.phone #bazas { top: auto; bottom: calc(var(--phone-panel) + 40px); left: 10px; flex-direction: row; align-items: center; gap: 8px; padding: 5px 9px; }
+  body.phone #cantoState { top: calc(max(8px, env(safe-area-inset-top)) + 136px); left: 50%; max-width: calc(100% - 32px); font-size: 12.5px; padding: 6px 12px; white-space: normal; text-align: center; }
+  body.phone #cantoState b { font-size: 14px; }
+  body.phone.net #cantoState { top: calc(var(--phone-top) + 6px); max-width: calc(100% - 32px); }
+  body.phone #cantoBanner { top: 34%; width: calc(100% - 24px); }
+  body.phone #cantoBanner.big .plate { padding: 12px 18px 14px; }
+  body.phone #cantoBanner.big b { font-size: clamp(42px, 13vw, 64px); }
+  /* con un amigo: su video arriba, como en una videollamada; el tuyo chiquito en la esquina */
+  #phoneRemote { display: none; }
+  body.phone.net.started #phoneRemote { display: block; position: fixed; z-index: 2; left: 10px; right: 10px; top: calc(max(8px, env(safe-area-inset-top)) + 52px);
+    height: calc(var(--phone-top) - 60px); width: calc(100% - 20px); object-fit: cover; border-radius: 16px; background: #15100c;
+    box-shadow: 0 14px 30px rgba(0,0,0,.5), 0 0 0 1px rgba(243,234,217,.14); }
+  body.phone.net.started:not(.hasRemote) #phoneRemote { background: radial-gradient(circle at 50% 45%, #2a2018, #0d0a08); }
+  body.phone #selfView { display: none; position: fixed; z-index: 4; right: 18px; top: calc(var(--phone-top) - 118px); width: 72px; height: 96px; object-fit: cover;
+    transform: scaleX(-1); border-radius: 12px; border: 1px solid rgba(243,234,217,.35); box-shadow: 0 10px 24px rgba(0,0,0,.45); background: #111; }
+  body.phone.withSelf.started #selfView { display: block; }
+  /* abajo: el turno, los cantos y tus cartas */
+  body.phone #turnArc { display: none !important; }
+  body.phone #phoneTime { display: none; position: fixed; z-index: 6; left: 12px; right: 12px; bottom: calc(var(--phone-panel) - 6px); height: 4px; border-radius: 4px; background: rgba(20,15,11,.6); overflow: hidden; }
+  body.phone.started #phoneTime.on { display: block; }
+  body.phone #phoneTime i { display: block; height: 100%; width: 100%; background: rgba(243,234,217,.45); transition: width .25s linear; }
+  body.phone #phoneTime.mine i { background: var(--gold2); box-shadow: 0 0 8px rgba(227,180,90,.7); }
+  body.phone #phoneTime.low i { background: #e0614f; }
+  body.phone #phoneTurn { display: none; position: fixed; z-index: 6; left: 12px; right: 12px; bottom: calc(var(--phone-panel) + 4px); align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--ink-dim); }
+  body.phone.started #phoneTurn { display: flex; }
+  body.phone #phoneTurn b { font: 700 16px var(--serif); color: var(--ink); letter-spacing: .02em; }
+  body.phone #phoneTurn.mine b { color: var(--gold1); }
+  body.phone #phoneTurn .r { display: flex; align-items: center; gap: 8px; }
+  body.phone #phoneTurn .tag { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; border: 1px solid rgba(227,180,90,.45); color: var(--gold1); }
+  body.phone #phoneTurn button { min-width: 36px; min-height: 32px; border-radius: 10px; border: 1px solid var(--glass-line); background: rgba(20,15,11,.75); color: var(--ink); display: grid; place-items: center; }
+  body.phone #phoneTurn button svg { width: 12px; height: 12px; fill: currentColor; }
+  body.phone #cantoDock { left: 8px; right: 8px; bottom: calc(env(safe-area-inset-bottom) + 182px); align-items: stretch; gap: 6px; }
+  body.phone #cantoToggle { display: none; }
+  body.phone #cantoDock.collapsed #cantoBar { opacity: 1; transform: none; pointer-events: auto; }
+  body.phone #cantoBar { overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; gap: 6px; padding: 6px; max-width: 100%; }
+  body.phone #cantoBar::-webkit-scrollbar { display: none; }
+  body.phone #cantoBar .grp { display: flex; gap: 6px; flex: 0 0 auto; }
+  body.phone #cantoBar button { flex: 0 0 auto; min-height: 42px; padding: 8px 12px; font-size: 12.5px; }
+  body.phone #cantoBar button.sm { padding: 8px 10px; }
+  body.phone #voiceLine { max-width: 100%; font-size: 12px; padding: 4px 10px 4px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body.phone #cantoStatus { display: none; }
+  body.phone #tantosBar { flex-wrap: wrap; }
+  body.phone #hint { bottom: calc(var(--phone-panel) + 34px) !important; max-width: calc(100% - 24px); font-size: 14px !important; text-align: center; white-space: normal; }
+  #phoneHand { display: none; }
+  body.phone.started #phoneHand { display: flex; position: fixed; z-index: 5; left: 0; right: 0; bottom: 0; height: calc(176px + env(safe-area-inset-bottom));
+    padding: 6px 10px env(safe-area-inset-bottom); justify-content: center; align-items: flex-start; gap: 10px;
+    background: linear-gradient(180deg, rgba(12,9,7,0) 0%, rgba(12,9,7,.86) 22%, #0e0b08 60%); }
+  body.phone #phoneHand::before { content: ''; position: fixed; left: 0; right: 0; bottom: 0; height: calc(var(--phone-panel) + 10px); z-index: -1; pointer-events: none;
+    background: linear-gradient(180deg, rgba(12,9,7,0) 0%, rgba(12,9,7,.82) 28%, #0e0b08 70%); }
+  #phoneHand button { position: relative; flex: 0 1 108px; aspect-ratio: 61 / 94.5; max-height: 162px; padding: 0; border: 0; border-radius: 9px; background: #f4ecdc; overflow: hidden;
+    box-shadow: 0 12px 24px rgba(0,0,0,.5), 0 0 0 1px rgba(0,0,0,.25); transform: translateY(0) rotate(calc((var(--i) - (var(--n) - 1) / 2) * 3deg));
+    transition: transform .18s cubic-bezier(.2,.9,.25,1), filter .25s, opacity .18s; touch-action: manipulation; }
+  #phoneHand button img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; -webkit-user-select: none; user-select: none; }
+  #phoneHand:not(.wait) button { transform: translateY(-6px) rotate(calc((var(--i) - (var(--n) - 1) / 2) * 3deg)); box-shadow: 0 16px 28px rgba(0,0,0,.55), 0 0 0 2px rgba(227,180,90,.55); }
+  #phoneHand:not(.wait) button:active { transform: translateY(-14px) scale(1.03); }
+  #phoneHand.wait button { filter: brightness(.62) saturate(.8); }
+  #phoneHand button.go { transform: translateY(-140px) scale(.7); opacity: 0; transition: transform .17s ease-in, opacity .17s ease-in; }
+  #phoneHand button.nope { animation: nope .32s; }
+  @keyframes nope { 25% { translate: -6px 0; } 50% { translate: 6px 0; } 75% { translate: -3px 0; } }
+  body.phone #lobby, body.phone #final, body.phone #pausa { background: rgba(13,10,8,.94); }
+  body.phone #lobby .box, body.phone #final .box, body.phone #pausa .box { width: calc(100% - 28px); padding: 24px 18px; }
+  body.phone #lobby h2, body.phone #final h2 { font-size: 30px; }
+  body.phone #lobbyLinkRow { flex-direction: column; } body.phone #lobbyLinkRow input { font-size: 13px; } body.phone #lobbyLinkRow button { min-height: 48px; }
+  body.phone .seatTag small { display: none; }
+  body.phone .seatTag .plate { padding: 4px 10px 4px 4px; font-size: 13px; gap: 6px; }
+  body.phone .seatTag .av { width: 24px; height: 24px; font-size: 12px; }
+  body.phone .seatTag .bubble { max-width: 200px; font-size: 13px; padding: 6px 10px; }
+  #phoneRotate { display: none; }
+  body.phone.landscape #phoneRotate { display: grid; z-index: 60; opacity: 1; pointer-events: auto; background: rgba(13,10,8,.94); }
 </style>
 </head>
 <body>
@@ -439,12 +549,7 @@
 <div id="cantoState" class="hud" role="status"></div>
 <div id="cantoBanner" role="status"><div class="plate"><small id="cantoWho">Cantaste</small><b id="cantoText">Truco</b></div><button id="cantoUndo">Anular</button></div>
 <aside id="iaDiag" aria-hidden="true"><header><b>Diagnóstico de la IA</b><small>Shift + D para cerrar</small></header><div id="iaDiagBody"></div></aside>
-<section id="phoneNote" class="overlay"><div class="box">
-  <h2>Truco con las manos se juega en una compu</h2>
-  <p>Necesita una pantalla grande y una cámara que vea tus dos manos. Abrí este link en una compu o una tablet apaisada.</p>
-  <div id="phoneRow"><input id="phoneLink" readonly><button id="phoneCopy" class="primary">Copiar el link</button></div>
-  <button id="phoneAnyway" class="linkish">Probar igual con el dedo, sin cámara</button>
-</div></section>
+
 <section id="final" class="overlay"><div class="box"><h2 id="finalTitle">¡Ganaste!</h2><p id="finalScore">30 a 12</p><p id="finalStats" class="stats"></p><button id="newGameBtn" class="primary">Revancha</button></div></section>
 <section id="lobby" class="overlay"><div class="box">
   <h2 id="lobbyTitle">Invitá a tu amigo</h2>

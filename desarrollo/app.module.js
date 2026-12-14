@@ -85,14 +85,42 @@ updateCamBasis();
 
 // --- Encuadre: la foto de la mesa y la cámara 3D comparten el mismo cuadro (proporción 1,6) ---
 // El cuadro "cubre" la pantalla; con el zoom de "mirar la mesa" se escala todo junto, sin perder la alineación.
+// ¿Se abrió desde un teléfono? (o con ?celular en el link): modo celular, sin gestos (ver phone.js)
+const IS_PHONE = new URLSearchParams(location.search).has('celular')
+  || (window.matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 600);
+const PHONE_MODE = { net: false, four: false };   // lo actualiza phone.js (con un amigo / de a 4)
 const View = {
   ASPECT: 1.6, RIVAL_H: 0.53,       // RIVAL_H: alto del video del rival (hasta un poco debajo del borde de la mesa)
   baseCam: camera.clone(), zoom: 1, until: 0, focus: { x: 0.5, y: 0.62 }, fw: 1, fh: 1, ox: 0, oy: 0, vw: 1, vh: 1,
   layout() {
     const vw = (this.vw = window.innerWidth), vh = (this.vh = window.innerHeight);
+    if (IS_PHONE && this.phoneLayout(vw, vh)) return this.apply();
     if (vw / vh > this.ASPECT) { this.fw = vw; this.fh = vw / this.ASPECT; this.ox = 0; this.oy = vh - this.fh; }
     else { this.fh = vh; this.fw = vh * this.ASPECT; this.ox = (vw - this.fw) / 2; this.oy = 0; }
     this.apply();
+  },
+  // celular parado: arriba el rival (su video, o el cartel de la compu), al medio la zona de juego de la mesa
+  // encuadrada de cerca (para que las cartas jugadas se lean), abajo tus cartas
+  phoneLayout(vw, vh) {
+    document.body.classList.toggle('landscape', vw > vh);
+    if (vw > vh) return false;
+    const net = PHONE_MODE.net, four = PHONE_MODE.four;
+    const topBar = 52, reserved = net ? topBar + Math.round(Math.min(230, vh * 0.27)) + 8 : four ? 96 : 150;
+    const panel = Math.round(Math.min(330, Math.max(276, vh * 0.36)));
+    document.documentElement.style.setProperty('--phone-panel', `${panel}px`);
+    document.documentElement.style.setProperty('--phone-top', `${reserved}px`);
+    // la zona donde caen las cartas, proyectada en el cuadro de la mesa (0..1)
+    const pts = four ? [[-0.29, -0.12], [0.29, -0.12], [0, -0.27], [0, 0.03]] : [[-0.17, -0.15], [0.17, -0.15], [-0.17, 0.01], [0.17, 0.01]];
+    let x0 = 1, x1 = 0, y0 = 1, y1 = 0;
+    for (const [x, z] of pts) { const p = new V3(x, 0, z).project(this.baseCam), nx = (p.x + 1) / 2, ny = (1 - p.y) / 2; x0 = Math.min(x0, nx); x1 = Math.max(x1, nx); y0 = Math.min(y0, ny); y1 = Math.max(y1, ny); }
+    const freeTop = reserved, freeBot = vh - panel + 10, freeH = Math.max(120, freeBot - freeTop);
+    let fw = (vw * 0.94) / (x1 - x0);
+    if ((y1 - y0) * (fw / this.ASPECT) > freeH * 0.92) fw = (freeH * 0.92 / (y1 - y0)) * this.ASPECT;
+    const fh = fw / this.ASPECT;
+    this.fw = fw; this.fh = fh;
+    this.ox = vw / 2 - ((x0 + x1) / 2) * fw;
+    this.oy = (freeTop + freeBot) / 2 - ((y0 + y1) / 2) * fh;
+    return true;
   },
   apply() {
     const z = this.zoom, px = this.focus.x * this.fw, py = this.focus.y * this.fh;
@@ -636,7 +664,7 @@ const busy = () => machine.state === STATES.AGARRE || machine.state === STATES.A
    Convive con el gesto: mientras arrastrás con el mouse, el gesto no toca las cartas (y al revés). */
 const Mouse = {
   dragging: false, id: null, last: -1e9, hist: [], start: null, hoverId: null, pid: null,
-  active() { return UI.started && (this.dragging || performance.now() - this.last < 6000); },
+  active() { return UI.started && (IS_PHONE || this.dragging || performance.now() - this.last < 6000); },   // en el celular, las cartas siempre en tu mano
   // punto del puntero en el plano de tu mano (las mismas coordenadas que usa el gesto)
   toPlane(e) {
     const r = renderer.domElement.getBoundingClientRect();
@@ -663,8 +691,9 @@ const Mouse = {
   tick() {
     if (!UI.started) return;
     if (!this.holderRecent() && this.active()) {
-      rig.fan.target = { x: 0, z: 0.035, roll: 0 };                     // alto como para ver las cartas enteras
-      if (!rig.fan.visible) { rig.fan.pivot = { x: 0, z: 0.035 }; rig.fan.roll = 0; rig.fan.visible = true; Rig.pickUp(); }
+      const fz = IS_PHONE ? 0.2 : 0.035;                                // en el celular la mano 3D queda abajo, detrás de tus cartas
+      rig.fan.target = { x: 0, z: fz, roll: 0 };                        // alto como para ver las cartas enteras
+      if (!rig.fan.visible) { rig.fan.pivot = { x: 0, z: fz }; rig.fan.roll = 0; rig.fan.visible = true; Rig.pickUp(); }
       if (!runtime.anchor) rig.fan.openTarget = this.hoverId || this.dragging ? 1 : 0.55;
     } else if (!this.holderRecent() && !this.active() && rig.fan.visible && !busy() && !this.dragging) { rig.fan.visible = false; Rig.putDown(); }
   },
@@ -868,7 +897,7 @@ const UI = {
     const h = $('hint'); h.textContent = text; h.classList.remove('hidden');
     clearTimeout(this.hintTimer); if (ms) this.hintTimer = setTimeout(() => h.classList.add('hidden'), ms);
   },
-  onPlayed() { this.played++; if (this.played === 1) this.hint('¡Eso! Para amagar, sacá una carta y soltala cerca de tu mano.', 6000); },
+  onPlayed() { this.played++; if (this.played === 1 && !IS_PHONE) this.hint('¡Eso! Para amagar, sacá una carta y soltala cerca de tu mano.', 6000); },
   tick() {
     const st = $('statusPill'); st.dataset.hand = this.started && runtime.handPresent ? '1' : '0';
     st.dataset.held = runtime.state === STATES.AGARRE || runtime.state === STATES.ARRASTRE ? '1' : '0';
@@ -1470,7 +1499,7 @@ const Voice = {
     };
     rec.onerror = (e) => {
       const msg = {
-        'not-allowed': 'Sin permiso para el micrófono · habilitalo en la barra de direcciones',
+        'not-allowed': IS_PHONE ? 'Sin permiso para el micrófono · habilitalo en los permisos del navegador' : 'Sin permiso para el micrófono · habilitalo en la barra de direcciones',
         'service-not-allowed': 'Este navegador no deja usar el reconocimiento de voz · probá con Chrome',
         'audio-capture': 'No se encontró micrófono',
         network: 'La voz necesita internet y Chrome o Edge (en Brave, Arc u Opera no anda)',
@@ -1550,7 +1579,7 @@ const Coach = {
     const camera = Tracker.running && !Mouse.active();
     if (this.cancels >= 2) { this.cancels = 0; this.say('amague', 'Para tirarla, llevala bien hacia el centro de la mesa y abrí los dedos ahí.'); return; }
     if (Turn.left < 15 && camera) { this.say('mouse', 'Si se te complica con la mano, también podés arrastrar la carta con el mouse o el dedo.', 60000); return; }
-    if (!camera) { if (phase === 'libre' && this.t > 9) this.say('mouseTip', 'Arrastrá una de tus cartas hasta el centro de la mesa y soltala.'); return; }
+    if (!camera) { if (phase === 'libre' && this.t > 9) this.say('mouseTip', IS_PHONE ? 'Tocá una de tus cartas para tirarla.' : 'Arrastrá una de tus cartas hasta el centro de la mesa y soltala.'); return; }
     if (phase === 'libre' && this.t > 8) this.say('acercar', runtime.handPresent ? 'Acercá la mano libre a tus cartas: el abanico se abre y se ilumina la carta que vas a tomar.' : 'No veo tu mano: ponela frente a la cámara, a la altura del pecho.');
     else if (phase === 'sel' && this.t > 3) this.say('pinza', 'Para agarrar la carta iluminada, juntá el pulgar y el índice (como una pinza).');
     else if (phase === 'drag' && this.t > 4) this.say('soltar', 'Ya la tenés: llevala hacia la mesa y abrí los dedos para soltarla.');
@@ -1687,6 +1716,7 @@ $('recalib').onclick = () => { if (!UI.started) return; toggleDebug(); Calib.sta
 /*@@INCLUDE:extras.js@@*/
 /*@@INCLUDE:net.js@@*/
 /*@@INCLUDE:mesa4.js@@*/
+/*@@INCLUDE:phone.js@@*/
 // Cartas que justifican unos tantos (las dos del mismo palo, o la más alta)
 function envidoCards(cards) {
   const v = (c) => (c.value >= 10 ? 0 : c.value); let best = [cards.slice().sort((a, b) => v(b) - v(a))[0]], bv = v(best[0]);
@@ -1714,13 +1744,8 @@ const IADiag = {
     $('iaDiagBody').innerHTML = h;
   },
 };
-// En el celular: avisar que se juega en una compu (con la opción de probar igual con el dedo)
-if (window.matchMedia('(pointer: coarse) and (max-width: 820px)').matches && !window.__TRUCO_TEST__) {
-  $('phoneLink').value = location.href; $('phoneNote').classList.add('show');
-  $('phoneCopy').onclick = async () => { try { await navigator.clipboard.writeText(location.href); $('phoneCopy').textContent = '¡Copiado!'; } catch { $('phoneLink').select(); } };
-  $('phoneAnyway').onclick = () => $('phoneNote').classList.remove('show');
-}
 Options.init();
+Phone.init();
 const rivalPortrait = (() => { const u = Material.url('ilustraciones', 'rival'); if (!u) return null; const im = new Image(); im.src = u; return im; })();
 
 /* ---- Ciclo de dibujo ---- */
@@ -1728,7 +1753,7 @@ let lastT = performance.now(), uiT = 0;
 function frame(now) {
   const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
   for (const s of Rig.update(dt)) if (s.type === 'land') Sound.land(s.intensity);
-  Mouse.tick(); Shuffle.update(dt); Turn.update(dt); Coach.update(dt); Mesa4.tick(); Anotador.update(dt); View.update(dt); drawRemote(now); Net.tick(now);
+  Mouse.tick(); Shuffle.update(dt); Turn.update(dt); Coach.update(dt); Mesa4.tick(); Phone.tick(); Anotador.update(dt); View.update(dt); drawRemote(now); Net.tick(now);
   syncHoldHand(dt); syncTips(dt);
   renderer.render(scene, camera);
   if (now - uiT > 80) { uiT = now; UI.tick(); }

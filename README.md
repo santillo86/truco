@@ -8,6 +8,7 @@ Funciona en Chrome o Edge, en computadora. Pide permiso para usar la cámara y e
 
 ## Modos
 - **Contra la computadora:** cinco niveles (principiante a maestro) y seis estilos (conservador, mentiroso, calculador, agresivo, impredecible y adaptativo). Calcula probabilidades, miente cuando le conviene y va aprendiendo cómo jugás. Nunca ve tus cartas. Panel de diagnóstico con Shift + D.
+- **Desde el celular:** si abrís el link en un teléfono, se juega sin gestos: tus 3 cartas abajo, tocás una y se tira. Con un amigo se ven y se escuchan (cámara y micrófono), y podés cantar en voz alta.
 - **De a 4 con la compu:** vos y tu compañero contra dos computadoras, con señas.
 - **Con un amigo:** creás una sala y le mandás el link. Cada uno juega desde su computadora y se ven y se escuchan. Las cartas de cada uno quedan en su navegador.
 - **Practicar:** tus cartas y la mesa, sin rival ni reloj, para aprender el gesto.
