@@ -90,13 +90,18 @@ const IS_PHONE = new URLSearchParams(location.search).has('celular')
   || (window.matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 600);
 const PHONE_MODE = { net: false, four: false, st: 0, sb: 0 };   // lo actualiza phone.js (con un amigo / de a 4 / bordes de la pantalla)
 const View = {
-  ASPECT: 1.6, RIVAL_H: 0.53,       // RIVAL_H: alto del video del rival (hasta un poco debajo del borde de la mesa)
+  ASPECT: 1.6, RIVAL_H: 0.53, FRIEND_FH: 1.15, friend: false,       // RIVAL_H: alto del video del rival (hasta un poco debajo del borde de la mesa)
   baseCam: camera.clone(), zoom: 1, until: 0, focus: { x: 0.5, y: 0.62 }, fw: 1, fh: 1, ox: 0, oy: 0, vw: 1, vh: 1,
   layout() {
     const vw = (this.vw = window.innerWidth), vh = (this.vh = window.innerHeight);
     if (IS_PHONE && this.phoneLayout(vw, vh)) return this.apply();
     if (vw / vh > this.ASPECT) { this.fw = vw; this.fh = vw / this.ASPECT; this.ox = 0; this.oy = vh - this.fh; }
     else { this.fh = vh; this.fw = vh * this.ASPECT; this.ox = (vw - this.fw) / 2; this.oy = 0; }
+    // con un amigo, en una pantalla ancha la mesa no puede comerse el lugar de su cámara: se achica un poco
+    // (la foto queda centrada y se funde con el fondo a los costados)
+    const fit = this.friend && this.fh > vh * this.FRIEND_FH;
+    if (fit) { this.fh = vh * this.FRIEND_FH; this.fw = this.fh * this.ASPECT; this.ox = (vw - this.fw) / 2; this.oy = vh - this.fh; }
+    document.body.classList.toggle('friendFit', fit);
     this.apply();
   },
   // celular parado: arriba el lugar del rival (su cámara o el cartel de la compu), con el borde de la mesa justo debajo;
@@ -215,8 +220,9 @@ function drawRivalFrame(video, holderLm, aspect, nCards) {
   x.fillStyle = 'rgba(13,10,8,0.55)'; x.fillRect(0, 0, W, H);
   const fade = x.createLinearGradient(0, H * View.RIVAL_H * 0.7, 0, H * View.RIVAL_H * 1.25);
   fade.addColorStop(0, 'rgba(13,10,8,0)'); fade.addColorStop(1, 'rgba(13,10,8,1)'); x.fillStyle = fade; x.fillRect(0, 0, W, H);
-  // el cuadro completo del video, hasta un poco debajo del borde de la mesa
-  const sh = H * View.RIVAL_H, sw = sh * va, ox = (W - sw) / 2, oy = 0;
+  // el cuadro completo del video, desde lo que se ve de pantalla hasta un poco debajo del borde de la mesa
+  // (si la pantalla corta la parte de arriba del cuadro, el video baja: así nunca se corta la cabeza)
+  const top = clamp(-View.oy / View.fh, 0, 0.35) * H, sh = H * View.RIVAL_H - top, sw = sh * va, ox = (W - sw) / 2, oy = top;
   rivalFrameRect = { ox, oy, sw, sh };
   x.save(); x.translate(W, 0); x.scale(-1, 1); x.drawImage(video, W - ox - sw, oy, sw, sh); x.restore();
   if (sw < W) for (const [x0, dir] of [[ox, 1], [ox + sw, -1]]) {
@@ -1138,7 +1144,7 @@ const Banner = {
     this.show(text, who, { big: true, tone: r.key === 'quiero' ? 'yes' : r.key === 'noquiero' || r.key === 'mazo' ? 'no' : '', ms: 2600 });
   },
 };
-const snapGame = () => JSON.stringify({ scores: game.scores, truco: game.truco, envido: game.envido, pending: game.pending, log: game.log, over: game.over, handOver: game.handOver, flored: game.flored, declare: game.declare });
+const snapGame = () => JSON.stringify({ muestra: game.muestra, scores: game.scores, truco: game.truco, envido: game.envido, pending: game.pending, log: game.log, over: game.over, handOver: game.handOver, flored: game.flored, declare: game.declare });
 
 const RIVAL = () => (Net.role ? 'tu amigo' : 'el rival');
 const Director = {
@@ -1211,6 +1217,8 @@ const Director = {
         setTimeout(() => UI.hint(txt, 1600), 350);
       } else if (ev.type === 'envido') this.showEnvido(ev);
       else if (ev.type === 'muestra') this.showMuestra(ev);
+      else if (ev.type === 'mostrar') this.startMuestra(ev);
+      else if (ev.type === 'muestraFin') { const h = this.heldHandEnd; this.heldHandEnd = null; if (h) this.handEnd(h, true); }
       else if (ev.type === 'declarar') {
         Banner.show('Envido querido', ev.first === 'yo' ? 'Sos mano: decí tus tantos' : `Es mano ${RIVAL()}: dice primero`, { resp: true, ms: 2200 });
         if (ev.first === 'yo') UI.hint(Voice.on ? 'Decí tus tantos en voz alta, o tocá «Tengo…».' : 'Tocá «Tengo…» para decir tus tantos.', 3200);
@@ -1242,30 +1250,64 @@ const Director = {
     }, 1300);
     History.envido(ev.winner);
   },
-  // El que ganó el envido muestra las cartas de sus tantos (las que ya jugó, más las que tenía en la mano).
-  // Si se fue al mazo sin mostrarlas, no se ven y los puntos van al otro.
-  showMuestra(ev) {
-    const mine = ev.by === 'yo', other = Net.role ? 'tu amigo' : 'la compu', toWho = ev.to === 'yo' ? 'vos' : other;
-    this.muestraUntil = performance.now() + (ev.forfeit ? 2400 : 3300);
-    if (ev.forfeit) {
-      setTimeout(() => { Banner.show('Sin mostrar, no vale', `${mine ? 'Te fuiste' : `Se fue ${other}`} al mazo sin mostrar · ${ev.points} para ${toWho}`, { resp: true, ms: 2600 }); Anotador.sync(game.scores); }, 250);
+  // Terminada la mano, el que ganó el envido tiene unos segundos para tirar a la mesa, boca arriba, las cartas de su tanto
+  startMuestra(ev) {
+    const other = Net.role ? 'tu amigo' : 'la compu';
+    if (ev.by === 'yo') {
+      // sin cartel en el medio: la mesa queda libre para ver las cartas; el reloj de abajo dice "Mostrá tus tantos"
+      const what = ev.need > 1 ? 'tus cartas del tanto' : 'tu carta del tanto';
+      UI.hint(`Ganaste el envido: ${IS_PHONE ? 'tocá' : 'tirá a la mesa'} ${what} (${ev.seconds} s)`, 4200);
+      void other;
+    } else {
+      RivalCard.set(this.vsBot ? 'Mostrando los tantos…' : 'Tiene que mostrar los tantos', true, 3000);
+      if (this.vsBot) this.schedule(() => this.botShow(), 900);
+    }
+  },
+  // la compu tira sus cartas del tanto, de a una
+  botShow() {
+    const m = game.muestra; if (!m || m.by !== 'rival') return;
+    const id = m.need.find((k) => game.hands.rival.some((c) => c.id === k)); if (!id) return;
+    const def = game.hands.rival.find((c) => c.id === id), r = game.showCard('rival', id); if (!r.ok) return;
+    this.rivalShowAnim(r, def);
+  },
+  rivalShowAnim(r, def) {
+    const ev = r.events[0];
+    RivalCard.set(`Muestra ${cardName(def)}`, true, 2600); this.rivalBusy = true;
+    if (Net.role === 'host') { Net.queue(r.events); Net.flush(); }
+    Rig.throwRival(def, ev.col, once(() => {
+      this.rivalBusy = false; this.handle(r.events.slice(1), false); this.afterChange();
+      if (game.muestra && game.muestra.by === 'rival' && this.vsBot) this.schedule(() => this.botShow(), 500);
+    }, 3000));
+  },
+  // vos: la carta que tirás (gesto, mouse o toque) va a la mesa, boca arriba
+  showMine(id, velocity, mode) {
+    const c = card(id);
+    if (!c || !game.hands.yo.some((k) => k.id === id)) { if (c) Rig.cancel(id); return; }
+    if (Net.role === 'guest') {
+      const m = game.muestra, col = game.bazas.length + (game.current.yo ? 1 : 0) + m.shown.length;
+      m.shown.push({ id }); Rig.throwMine(id, velocity, mode, col); Net.act({ a: 'show', id });
       return;
     }
-    const cards = ev.cards.map((c, i) => {
-      const hand = ev.enMano.includes(c.id), o = i - (ev.cards.length - 1) / 2;
-      return `<figure class="${hand ? 'flip' : 'played'}" style="--r:${o * 7}deg;--d:${i * 140}ms"><img src="${cardURL(c)}" alt="${cardName(c)}"><figcaption>${hand ? '' : 'en la mesa'}</figcaption></figure>`;
-    }).join('');
-    $('muestraWho').textContent = mine ? 'Mostrás tus tantos' : `Muestra ${other}`;
-    $('muestraPts').textContent = ev.value;
-    $('muestraCards').innerHTML = cards;
-    $('muestraNote').textContent = `+${ev.points} de envido para ${toWho}`;
-    Banner.hide();
-    const m = $('muestra'); m.classList.remove('show'); void m.offsetWidth; m.classList.add('show');
-    clearTimeout(this.muestraTimer); this.muestraTimer = setTimeout(() => m.classList.remove('show'), 3200);
-    setTimeout(() => Anotador.sync(game.scores), 900);
-    if (!mine) {
-      const names = ev.cards.map(cardName).join(' y ');
-      RivalCard.set(`Mis ${ev.value}: ${names}`, true, 3600);
+    const r = game.showCard('yo', id);
+    if (!r.ok) { Rig.cancel(id); UI.hint(r.reason, 2000); return; }
+    Rig.throwMine(id, velocity, mode, r.events[0].col);
+    this.handle(r.events); this.afterChange();
+  },
+  // se acabaron los segundos para mostrar (lo decide el anfitrión o el juego contra la compu)
+  muestraTimeout() {
+    if (Net.role === 'guest' || !game.muestra) return;
+    const r = game.expireMuestra(); this.handle(r.events); this.afterChange();
+  },
+  // resultado: se cobra el envido (o lo pierde el que no mostró)
+  showMuestra(ev) {
+    const mine = ev.by === 'yo', other = Net.role ? 'tu amigo' : 'la compu', toWho = ev.to === 'yo' ? 'vos' : other;
+    // el resultado va en un aviso chico: las cartas mostradas quedan a la vista sobre la mesa
+    this.muestraUntil = performance.now() + 2600;
+    if (ev.forfeit) UI.hint(`${mine ? 'No mostraste' : `No mostró ${other}`}: los ${ev.points} del envido son para ${toWho}`, 2800);
+    else UI.hint(`${mine ? 'Mostraste' : `Mostró ${other}`} ${ev.value} · +${ev.points} de envido para ${toWho}`, 2800);
+    Anotador.sync(game.scores);
+    if (!mine && !ev.forfeit) {
+      RivalCard.set(`Mis ${ev.value}: ${ev.cards.map(cardName).join(' y ')}`, true, 3600);
       if (this.vsBot && settings.frases !== false && Math.random() < 0.5) Talk.say(`Ahí tenés, ${NUM_SAY(ev.value)}`);
     }
   },
@@ -1273,6 +1315,8 @@ const Director = {
   declare(what, source) {
     if (this.paused || Mesa4.on) return;
     if (!game.declare || game.actor() !== 'yo') return;
+    const d = game.declare;
+    if (what === 'buenas' && d.step === 1 && d.pts.yo > manoSaid(d)) { what = 'tantos'; UI.hint('Tenés más tantos: no podés decir «son buenas».', 2600); }
     if (Net.role === 'guest') { Net.act({ a: 'declare', what }); if (source === 'voz') Sound.pick(); return; }
     const r = game.declareTantos('yo', what);
     if (!r.ok) { UI.hint(r.reason, 2200); return; }
@@ -1284,8 +1328,10 @@ const Director = {
     const r = game.declareTantos('rival', Bot.declare(game)); if (!r.ok) return;
     this.handle(r.events); this.afterChange();
   },
-  handEnd(ev) {
-    clearTimeout(this.botTimer);
+  handEnd(ev, afterShow = false) {
+    if (game.muestra) { this.heldHandEnd = ev; return; }   // primero se muestra el tanto
+    if (!afterShow) clearTimeout(this.botTimer);
+    if (ev.reason === 'envido') { this.nextTimer = setTimeout(() => (game.over ? this.gameOver() : this.startHand()), 2800); return; }
     const why = { bazas: '', 'no quiero': ' · no quiso', mazo: ' · al mazo', tiempo: ' · se acabó el tiempo' }[ev.reason] ?? '';
     History.hand(ev); if (this.vsBot) Perfil.learn(game);   // la compu aprende cómo jugás
     const md = Math.max(0, (this.muestraUntil || 0) - performance.now());   // si se mostró el envido, el cartel de la mano va después
@@ -1313,6 +1359,7 @@ const Director = {
     if (!c || c.mode === 'vuelo' || c.mode === 'jugada') return;              // nunca dos veces la misma carta
     if (Practice.on) return Practice.play(id, velocity, mode);
     if (Mesa4.on) return Mesa4.tryPlay(id, velocity, mode);
+    if (game.muestra && game.muestra.by === 'yo' && !this.paused) return this.showMine(id, velocity, mode);
     if (this.paused || this.rivalBusy || !game.canPlay('yo')) {
       Rig.cancel(id);
       UI.hint(this.paused ? 'La partida está en pausa.' : game.declare ? 'Primero se dicen los tantos.' : game.pending.length ? 'Primero hay que responder el canto.'
@@ -1335,14 +1382,6 @@ const Director = {
     if (Mesa4.on) return Mesa4.sing(key, source);
     if (this.paused) { UI.hint('La partida está en pausa.', 1600); return; }
     const via = source === 'voz' ? ' · por voz' : '';
-    // ganaste el envido y no mostraste: irse al mazo te hace perder esos puntos. La primera vez se avisa.
-    if (key === 'mazo' && game.envidoPorMostrar('yo').length && performance.now() - (this.mazoWarn || 0) > 8000) {
-      this.mazoWarn = performance.now();
-      const pts = game.envido.result.points, other = Net.role ? 'tu amigo' : 'la compu';
-      Banner.show('¿Sin mostrar?', `Perdés los ${pts} del envido · tocá de nuevo para irte`, { resp: true, ms: 3200 });
-      setTimeout(() => UI.hint(`Ganaste el envido: si te vas al mazo sin mostrar, los ${pts} son para ${other}. Repetí «al mazo» para irte igual.`, 5000), 450);
-      return;
-    }
     if (Net.role === 'guest') {
       if (!canSing(key)) { const snap = snapGame(), r = game.sing(key, 'yo'); Object.assign(game, JSON.parse(snap)); if (r.reason) UI.hint(r.reason, 2600); return; }
       const info = CANTO_INFO[key]; Net.act({ a: 'sing', key });
@@ -1381,8 +1420,7 @@ const Director = {
   },
   botRespond() {
     this.undoSnap = null; RivalCard.last = '';
-    let ans = Bot.respond(game); if (!ans) return;
-    if (ans === 'mazo' && game.envidoPorMostrar('rival').length) ans = 'noquiero';
+    const ans = Bot.respond(game); if (!ans) return;
     let r = game.sing(ans, 'rival'); if (!r.ok) r = game.sing('quiero', 'rival');
     this.rivalSang(r);
   },
@@ -1404,6 +1442,11 @@ const Director = {
       return this.rivalPlayed(r, def, column);
     }
     if (m.a === 'sing') { r = game.sing(m.key, 'rival'); if (!r.ok) return Net.reject(m, r.reason); return this.rivalSang(r); }
+    if (m.a === 'show') {
+      const def = game.hands.rival.find((c) => c.id === m.id);
+      r = game.showCard('rival', m.id); if (!r.ok) return Net.reject(m, r.reason);
+      return this.rivalShowAnim(r, def);
+    }
     if (m.a === 'declare') { r = game.declareTantos('rival', m.what); if (!r.ok) return Net.reject(m, r.reason); this.handle(r.events); this.afterChange(); }
   },
   // Se acabó el tiempo de mi turno
@@ -1415,7 +1458,7 @@ const Director = {
     const top = game.pending[game.pending.length - 1];
     if (top && top.by === 'rival') { Banner.show('No quiero', 'Se acabó el tiempo', { resp: true }); const r = game.sing('noquiero', 'yo'); this.handle(r.events); this.afterChange(); return; }
     if (!game.canPlay('yo')) return;
-    if (settings.timeoutRule === 'pierde la mano') { const r = game.sing('mazo', 'yo', { mostrar: true }); r.events.forEach((e) => e.type === 'handEnd' && (e.reason = 'tiempo')); this.handle(r.events); this.afterChange(); return; }
+    if (settings.timeoutRule === 'pierde la mano') { const r = game.sing('mazo', 'yo'); r.events.forEach((e) => e.type === 'handEnd' && (e.reason = 'tiempo')); this.handle(r.events); this.afterChange(); return; }
     // carta automática: la más baja
     const low = game.hands.yo.slice().sort((a, b) => trucoRank(a) - trucoRank(b))[0];
     Banner.show('Se acabó tu tiempo', 'Se juega tu carta más baja', { resp: true });
@@ -1434,7 +1477,7 @@ function renderTantos() {
   $('tantosLabel').textContent = d.step === 0 ? 'Sos mano · tus tantos' : `${Net.role ? 'Tu amigo' : 'Él'} tiene ${manoSaid(d)}`;
   $('tantosSay').textContent = d.step === 0 ? `Tengo ${d.pts.yo}` : `${d.pts.yo} son mejores`;
   $('tantosSay').style.display = d.step === 0 || d.pts.yo > manoSaid(d) ? '' : 'none';   // solo lo que vale decir
-  $('tantosGood').style.display = d.step === 1 ? '' : 'none';
+  $('tantosGood').style.display = d.step === 1 && d.pts.yo <= manoSaid(d) ? '' : 'none';   // con más tantos, solo se dicen
 }
 $('tantosSay').onclick = () => Director.declare('tantos', 'botón');
 $('tantosGood').onclick = () => Director.declare('buenas', 'botón');
@@ -1591,7 +1634,11 @@ const Turn = {
   // a quién le toca sale SIEMPRE del estado del juego (game.actor): decir tantos, responder o jugar
   actor() { return game.actor(); },
   reset() { this.who = null; this.sync(); },
-  sync() { const a = this.actor(); if (a !== this.who) { this.who = a; this.left = settings.turnSeconds; this.expired = false; if (UI.started) this.render(); } },
+  // al terminar la mano, el que ganó el envido tiene MUESTRA_SEG segundos para mostrar (otro reloj)
+  sync() {
+    const a = this.actor(), mm = !Mesa4.on && !!game.muestra;
+    if (a !== this.who || mm !== this.mm) { this.who = a; this.mm = mm; this.total = mm ? MUESTRA_SEG : settings.turnSeconds; this.left = this.total; this.expired = false; if (UI.started) this.render(); }
+  },
   dealing() { return !!Shuffle.anim || rig.cards.some((c) => c.mode === 'espera' || c.mode === 'recoger'); },   // mezclando o repartiendo: el reloj no corre
   update(dt) {
     if (!UI.started || Practice.on) return;
@@ -1601,16 +1648,17 @@ const Turn = {
     const sec = Math.ceil(this.left);
     if (this.who === 'yo' && sec !== this.lastSec && sec <= 5 && sec > 0) Sound.pick();
     this.lastSec = sec;
-    if (this.left === 0 && !this.expired) { this.expired = true; if (this.who === 'yo') Director.timeout(); }
+    if (this.left === 0 && !this.expired) { this.expired = true; if (this.mm) Director.muestraTimeout(); else if (this.who === 'yo') Director.timeout(); }
   },
   render() {
-    const total = settings.turnSeconds, f = clamp(this.left / total, 0, 1), low = this.left <= 10 && this.who === 'yo';
+    const total = this.total || settings.turnSeconds, f = clamp(this.left / total, 0, 1), low = this.left <= (this.mm ? 4 : 10) && this.who === 'yo';
     const top = game.pending[game.pending.length - 1], arc = $('turnArc'), prog = $('turnProg'), dec = game.declare;
     const L = prog.getTotalLength ? prog.getTotalLength() : 408;
     prog.style.strokeDasharray = `${L}`; prog.style.strokeDashoffset = `${L * (1 - (this.who ? f : 0))}`;
     arc.classList.toggle('low', low); arc.classList.toggle('rival', !!this.who && this.who !== 'yo');
     arc.classList.toggle('dim', rig.fan.visible && rig.cards.some((c) => c.mode === 'mano' || c.mode === 'sostenida'));   // no tapar tu mano
     $('turnWho').textContent = Director.paused ? 'En pausa' : !this.who || Shuffle.anim ? (game.over ? 'Fin de la partida' : Shuffle.anim ? 'Mezclando' : 'Repartiendo')
+      : this.mm ? (this.who === 'yo' ? 'Mostrá tus tantos' : Net.role ? 'Muestra tu amigo' : 'Muestra él')
       : dec ? (this.who === 'yo' ? 'Tus tantos' : Mesa4.on ? `Tantos: ${NAME4[this.who]}` : 'Sus tantos')
       : top ? (this.who === 'yo' ? 'Respondé' : Mesa4.on ? `Responde ${NAME4[this.who]}` : 'Responde él')
       : (this.who === 'yo' ? 'Tu turno' : Mesa4.on ? `Juega ${NAME4[this.who]}` : 'Juega él');

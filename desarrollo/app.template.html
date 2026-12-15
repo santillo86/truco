@@ -47,6 +47,7 @@
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: #0d0a08; color: var(--ink); font-family: var(--sans); overflow: hidden; }
   #world { position: fixed; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; }
+  body.friendFit #world { -webkit-mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent); mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent); }
   #rivalLayer { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
   #tableImg { position: absolute; inset: 0; width: 100%; height: 100%; }
   #stage { position: fixed; inset: 0; }
@@ -281,30 +282,6 @@
     background: linear-gradient(180deg, #fff1c4, var(--gold1) 40%, var(--gold2)); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 3px 0 rgba(70,42,10,.55)); }
   #cantoBanner.big[data-tone="yes"] b { background: linear-gradient(180deg, #e3ffe8, #8fe0a0 55%, #4fae66); -webkit-background-clip: text; background-clip: text; }
   #cantoBanner.big[data-tone="no"] b { background: linear-gradient(180deg, #ffe1da, #ff9a88 55%, #d4584a); -webkit-background-clip: text; background-clip: text; }
-  /* ---- Muestra del envido: el que lo ganó enseña las cartas de sus tantos ---- */
-  #muestra { position: fixed; z-index: 8; left: 50%; top: 42%; transform: translate(-50%, -50%) scale(.94); opacity: 0; pointer-events: none; text-align: center;
-    transition: opacity .3s ease, transform .45s cubic-bezier(.2,.9,.25,1.2); }
-  #muestra.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-  #muestra .plate { background: rgba(20, 15, 11, 0.86); border: 1px solid rgba(227,180,90,.6); border-radius: 18px; padding: 14px 30px 16px; backdrop-filter: blur(10px); box-shadow: 0 24px 64px rgba(0,0,0,.5); }
-  #muestra small { display: block; font-size: 12px; letter-spacing: .24em; text-transform: uppercase; color: var(--ink-dim); }
-  #muestra b { display: block; font-family: var(--serif); font-weight: 400; font-size: 46px; line-height: 1.05; margin-top: 2px;
-    background: linear-gradient(180deg, #fff1c4, var(--gold1) 40%, var(--gold2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  #muestraCards { display: flex; justify-content: center; gap: 12px; margin: 10px 0 8px; perspective: 900px; }
-  #muestraCards figure { margin: 0; width: clamp(84px, 9vw, 126px); transform: rotate(var(--r)); }
-  #muestraCards img { display: block; width: 100%; aspect-ratio: .6455; object-fit: cover; border-radius: 7px; background: #f4ecdc;
-    box-shadow: 0 12px 24px rgba(0,0,0,.5), 0 0 0 1px rgba(0,0,0,.25); }
-  #muestra.show figure.flip img { animation: muestraFlip .55s cubic-bezier(.2,.8,.3,1) var(--d) both; }
-  #muestraCards figure.played img { filter: brightness(.86) saturate(.9); }
-  #muestraCards figcaption { height: 16px; margin-top: 6px; font-size: 11px; letter-spacing: .08em; color: var(--ink-faint); }
-  #muestraNote { display: block; font-size: 15px; color: var(--ink); }
-  @keyframes muestraFlip { from { transform: rotateY(90deg) translateY(10px); opacity: .2; } to { transform: none; opacity: 1; } }
-  /* en el celular, colgado del borde de la mesa: así no tapa el cartel del rival (donde dice qué cartas muestra) */
-  body.phone #muestra { top: calc(var(--ph-top) + 10px); width: calc(100% - 24px); transform: translate(-50%, 0) scale(.94); transform-origin: 50% 0; }
-  body.phone #muestra.show { transform: translate(-50%, 0) scale(1); }
-  body.phone #muestra .plate { padding: 10px 14px 12px; }
-  body.phone #muestra b { font-size: 38px; }
-  body.phone #muestraCards { margin: 8px 0 4px; }
-  body.phone #muestraCards figure { width: min(27vw, 112px); }
   #cantoState { position: fixed; top: 92px; left: 50%; transform: translateX(-50%); z-index: 4; display: none; padding: 7px 18px; border-radius: 999px; font-size: 14px; color: var(--ink);
     background: rgba(20, 15, 11, .82); border: 1px solid rgba(227,180,90,.45); backdrop-filter: blur(10px); white-space: nowrap; box-shadow: 0 10px 26px rgba(0,0,0,.35); }
   #cantoState.on { display: block; }
@@ -375,6 +352,8 @@
   .seatTag { position: fixed; z-index: 3; transform: translate(-50%, -100%); display: none; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
   body.mesa4 .seatTag { display: flex; }
   body.mesa4 #rivalCard { display: none !important; }
+  /* con un amigo, en la compu: su cartel va a un costado para no taparle la cara */
+  body.netDesk #rivalCard { top: 112px; left: 18px; transform: none; min-width: 0; }
   body.mesa4 #cantoState { top: 18px; }
   .seatTag .plate { display: flex; align-items: center; gap: 8px; padding: 5px 12px 5px 6px; border-radius: 999px; background: rgba(28, 22, 17, .8); border: 1px solid var(--glass-line); backdrop-filter: blur(12px); font-size: 14px; color: var(--ink); white-space: nowrap; box-shadow: 0 8px 22px rgba(0,0,0,.35); transition: border-color .3s, box-shadow .3s; }
   .seatTag .av { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font: 600 13px var(--serif); background: #3a2c20; color: var(--gold1); }
@@ -626,7 +605,6 @@
   </div>
 </div>
 <div id="cantoState" class="hud" role="status"></div>
-<div id="muestra" role="status" aria-live="polite"><div class="plate"><small id="muestraWho">Muestra</small><b id="muestraPts"></b><div id="muestraCards"></div><span id="muestraNote"></span></div></div>
 <div id="cantoBanner" role="status"><div class="plate"><small id="cantoWho">Cantaste</small><b id="cantoText">Truco</b></div><button id="cantoUndo">Anular</button></div>
 <aside id="iaDiag" aria-hidden="true"><header><b>Diagnóstico de la IA</b><small>Shift + D para cerrar</small></header><div id="iaDiagBody"></div></aside>
 

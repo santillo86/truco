@@ -22,7 +22,8 @@ Funciona en Chrome o Edge, en computadora. Pide permiso para usar la cámara y e
 Si no se conectan: algunas redes de oficina o de celular bloquean las conexiones directas. El juego prueba entonces un servidor de respaldo público; si igual no anda, conviene probar con el wifi de casa. Con auriculares, el micrófono no toma los cantos del otro por los parlantes.
 
 ## Reglas que conviene saber
-- **Mostrar el envido:** el que gana el envido muestra las cartas de sus tantos al terminar la mano (las que ya jugó cuentan como mostradas) y recién ahí se anotan los puntos. Si se va al mazo con alguna sin mostrar, pierde esos puntos y van al otro, como dice el reglamento. Antes de irte así, el juego te avisa. Si con el envido se gana la partida, se muestra enseguida. (De a 4, por ahora, se anota como antes.)
+- **Mostrar el envido:** el que gana el envido lo cobra recién al terminar la mano, mostrando las cartas de su tanto. Las que ya jugó cuentan como mostradas; las que le quedan tiene que tirarlas a la mesa boca arriba en 10 segundos (en el celular, tocándolas). Si no las muestra a tiempo, los puntos van al otro. La compu muestra sola. Si con el envido se gana la partida, la mano termina ahí y se muestra. (De a 4, por ahora, se anota como antes.)
+- **Son buenas:** con más tantos que el otro no se puede decir «son buenas»; con menos, solo eso.
 
 ## Proyecto
 - `index.html`: el juego completo en un solo archivo (trae la mesa y las cartas adentro).

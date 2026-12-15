@@ -22,7 +22,7 @@ function run(n, target, specA, specB, seed = 1) {
     let guard = 0, start = { ...g.scores }, bluffs = [];
     const decide = (who, f) => { const t0 = process.hrtime.bigint(); const r = f(); const ms = Number(process.hrtime.bigint() - t0) / 1e6; const X = S[sideOf[who]]; X.decisiones++; X.ms += ms; X.msMax = Math.max(X.msMax, ms); return r; };
     const endHand = () => {
-      const h = g.handOver; if (!h) return;
+      const h = g.handOver; if (!h || h.contada) return; h.contada = true;   // una sola vez por mano
       for (const p of ['yo', 'rival']) {
         const X = S[sideOf[p]]; X.manos++;
         if (g.mano === p) { X.manosMano++; if (h.winner === p) X.ganadasMano++; } else { X.manosPie++; if (h.winner === p) X.ganadasPie++; }
@@ -40,6 +40,7 @@ function run(n, target, specA, specB, seed = 1) {
       bluffs = [];
     };
     while (!g.over && guard++ < 3000) {
+      if (g.muestra) g.muestraAuto();
       if (g.handOver) { endHand(); g.newHand(); start = { ...g.scores }; continue; }
       const who = g.actor(), v = IA.observe(g, who), a = ag[who];
       if (g.declare) { g.declareTantos(who, IA.declare(v)); continue; }
@@ -49,7 +50,7 @@ function run(n, target, specA, specB, seed = 1) {
         const open = bluffs.find((b) => !b.answered && b.by !== who); if (open) { open.answered = true; open.folded = ans === 'noquiero'; if (open.folded) S[sideOf[open.by]].farolExito++; }
         const r = g.sing(ans, who); if (!r.ok) { S[sideOf[who]].ilegales++; g.sing('quiero', who); continue; }
         if (IA.last?.farol && CANTO_INFO[ans].family !== 'resp') { S[sideOf[who]].faroles++; bluffs.push({ by: who, fam: CANTO_INFO[ans].family }); }
-        if (g.handOver) endHand();
+        if (g.handOver) { g.muestraAuto(); endHand(); }
         continue;
       }
       const sng = decide(who, () => IA.onTurn(v, a));
@@ -64,7 +65,7 @@ function run(n, target, specA, specB, seed = 1) {
       }
       const id = decide(who, () => IA.play(IA.observe(g, who), a));
       if (!g.play(who, id).ok) { S[sideOf[who]].ilegales++; break; }
-      if (g.handOver) endHand();
+      if (g.handOver) { g.muestraAuto(); endHand(); }
     }
     if (!g.over) { trabadas++; continue; }
     S[sideOf[g.over]].partidas++;

@@ -113,6 +113,7 @@ const Net = {
       current: swapPair(g.current), bazas: g.bazas.map((b) => ({ yo: b.rival, rival: b.yo, winner: sw(b.winner) })),
       truco: { ...g.truco, by: sw(g.truco.by) },
       envido: { ...g.envido, result: r ? { winner: sw(r.winner), points: r.points, refused: r.refused, said: swapKeys(r.said), pendiente: !!r.pendiente } : null },
+      muestra: g.muestra ? { by: sw(g.muestra.by), need: g.muestra.by === 'rival' ? g.muestra.need : [], shown: g.muestra.shown } : null,   // qué cartas faltan, solo si las muestra él
       flored: swapPair(g.flored), pending: g.pending.map((p) => ({ ...p, by: sw(p.by) })),
       handOver: g.handOver ? { ...g.handOver, winner: sw(g.handOver.winner) } : null,
       declare: d ? { order: d.order.map(sw), step: d.step, said: swapKeys(d.said), pts: { yo: d.pts.rival }, points: d.points } : null,
@@ -179,7 +180,10 @@ const Net = {
     this.applyState(m.s);
     const rest = []; let anim = null;
     for (const ev of m.ev || []) {
-      if (ev.type === 'played') {
+      if (ev.type === 'mostro') {                                // cartas del tanto que se tiran a la mesa al terminar la mano
+        if (ev.by === 'rival') { RivalCard.set(`Muestra ${cardName(ev.card)}`, true, 2600); Rig.throwRival(ev.card, ev.col); }
+        else { const c = card(ev.card.id); if (c && ['mano', 'mesa', 'sostenida'].includes(c.mode)) Rig.throwMine(c.id, { x: 0, z: -0.5 }, 'apoyo', ev.col); }
+      } else if (ev.type === 'played') {
         if (ev.by === 'rival') anim = ev;
         else {                                                   // la mía: ya la tiré (o la tiró el tiempo)
           if (this.pendingPlay === ev.card.id) this.pendingPlay = null;
@@ -248,6 +252,8 @@ $('lobbyCancel').onclick = () => { Net.close(); Lobby.hide(); UI.started = false
 // Video del rival: en una partida con un amigo se ve su cámara (con sus cartas dibujadas en su mano)
 let lastRemoteDraw = 0;
 function drawRemote(now) {
+  const friend = !!Net.role && !IS_PHONE;
+  if (friend !== View.friend) { View.friend = friend; document.body.classList.toggle('netDesk', friend); View.layout(); }
   if (!Net.role) return false;
   if (now - lastRemoteDraw < 33) return true; lastRemoteDraw = now;
   const v = Net.remoteVideo;

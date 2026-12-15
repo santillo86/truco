@@ -6,6 +6,7 @@
 const SUIT_LIST = ['espadas', 'bastos', 'oros', 'copas'];
 const VALUES = [1, 2, 3, 4, 5, 6, 7, 10, 11, 12];
 const OTHER = { yo: 'rival', rival: 'yo' };
+const MUESTRA_SEG = 10;   // segundos para mostrar el tanto al terminar la mano
 
 function makeDeck() {
   const d = [];
@@ -74,7 +75,7 @@ class TrucoGame {
     this.truco = { level: 0, status: null, by: null };
     this.envido = { chain: [], status: null, closed: false, result: null };
     this.flored = { yo: false, rival: false };
-    this.pending = []; this.handOver = null; this.log = []; this.declare = null;
+    this.pending = []; this.handOver = null; this.log = []; this.declare = null; this.muestra = null;
   }
   get bazaIndex() { return this.bazas.length; }
   canPlay(p) { return !this.over && !this.handOver && !this.declare && this.pending.length === 0 && this.turn === p; }
@@ -84,19 +85,46 @@ class TrucoGame {
     if (!r || !r.pendiente || r.winner !== p) return [];
     return envidoCards(this.dealt[p]).filter((c) => this.hands[p].some((h) => h.id === c.id));
   }
-  /** El ganador del envido muestra sus cartas y se anotan los puntos. Si se fue al mazo con alguna sin mostrar, los pierde. */
-  settleEnvido(reason = null, quitter = null) {
+  /** Se cobra el envido: si mostró, para el que lo ganó; si no mostró a tiempo, para el otro. */
+  settleEnvido(shown = true) {
     const r = this.envido.result;
     if (!r || !r.pendiente) return null;
-    const w = r.winner, cards = envidoCards(this.dealt[w]), enMano = this.envidoPorMostrar(w).map((c) => c.id);
-    const forfeit = reason === 'mazo' && quitter === w && enMano.length > 0;
-    const to = forfeit ? OTHER[w] : w;
-    r.pendiente = false; Object.assign(r, { cards, forfeit, to });
+    const w = r.winner, cards = envidoCards(this.dealt[w]), to = shown ? w : OTHER[w];
+    r.pendiente = false; Object.assign(r, { cards, forfeit: !shown, to });
     this.addPoints(to, r.points);
-    return { type: 'muestra', by: w, cards, enMano, value: r.pts[w], points: r.points, to, forfeit };
+    return { type: 'muestra', by: w, cards, value: r.pts[w], points: r.points, to, forfeit: !shown };
+  }
+  /** Al terminar la mano, el que ganó el envido tira a la mesa, boca arriba, las cartas de su tanto que todavía tiene. */
+  showCard(p, cardId) {
+    const m = this.muestra;
+    if (!m || m.by !== p) return { ok: false, reason: 'No hay tantos para mostrar' };
+    const idx = this.hands[p].findIndex((c) => c.id === cardId);
+    if (idx < 0) return { ok: false, reason: 'Esa carta no está en la mano' };
+    const [card] = this.hands[p].splice(idx, 1);
+    const col = this.bazas.length + (this.current[p] ? 1 : 0) + m.shown.length;   // la próxima columna libre de su lado
+    m.shown.push(card);
+    const events = [{ type: 'mostro', by: p, card, col }];
+    if (m.need.every((id) => m.shown.some((c) => c.id === id))) events.push(...this.closeMuestra(true));
+    return { ok: true, events };
+  }
+  /** Muestra todas las que faltan (la compu, y las simulaciones). */
+  muestraAuto() {
+    const m = this.muestra, events = [];
+    if (!m) return events;
+    for (const id of m.need.slice()) if (this.muestra && this.hands[m.by].some((c) => c.id === id)) events.push(...this.showCard(m.by, id).events);
+    return events;
+  }
+  /** Se acabaron los segundos para mostrar: no mostró, pierde los tantos. */
+  expireMuestra() { return this.muestra ? { ok: true, events: this.closeMuestra(false) } : { ok: false, events: [] }; }
+  closeMuestra(shown) {
+    const m = this.muestra; this.muestra = null;
+    const ev = this.settleEnvido(shown);
+    this.addPoints(m.trucoTo, m.trucoPts);   // el envido se cobra antes que el truco
+    return [ev, { type: 'muestraFin' }];
   }
   // Única fuente de verdad de "a quién le toca hacer algo": decir los tantos, responder un canto o jugar
   actor() {
+    if (this.muestra) return this.muestra.by;   // terminada la mano: el que ganó el envido muestra
     if (this.over || this.handOver) return null;
     if (this.declare) return this.declare.order[this.declare.step];
     const top = this.pending[this.pending.length - 1];
@@ -116,14 +144,17 @@ class TrucoGame {
       return { ok: true, events: [{ type: 'tantos', by, value: d.pts[by] }] };
     }
     const mano = d.order[0], pie = d.order[1];
+    // con más tantos que la mano no se puede decir "son buenas": se dicen los tantos (y si tiene menos, solo "son buenas")
+    if (what === 'buenas' && d.pts[pie] > d.pts[mano]) what = 'tantos';
+    if (what === 'tantos' && d.pts[pie] <= d.pts[mano]) what = 'buenas';
     let winner;
     if (what === 'buenas') { d.said[pie] = 'buenas'; winner = mano; }
     else { d.said[pie] = d.pts[pie]; winner = d.pts[pie] > d.pts[mano] ? pie : mano; }   // empate: gana la mano
     const points = this.chainValue(this.envido.chain, winner), result = { pts: d.pts, said: d.said, winner, points, pendiente: true };
     this.envido.result = result; this.declare = null;
     const events = [{ type: 'tantos', by, value: what === 'buenas' ? 'buenas' : d.pts[pie] }, { type: 'envido', ...result }];
-    // si con el envido se gana la partida, se muestra y se anota enseguida (no tiene sentido seguir la mano)
-    if (this.scores[winner] + points >= this.target) events.push(this.settleEnvido());
+    // si con el envido se gana la partida, la mano termina acá y se muestra enseguida
+    if (this.scores[winner] + points >= this.target) events.push(...this.endHand(winner, 0, 'envido'));
     return { ok: true, events };
   }
   envidoOpenFor(p) { return !this.envido.closed && this.bazas.length === 0 && this.current[p] === null && this.truco.status !== 'quiero'; }
@@ -156,23 +187,32 @@ class TrucoGame {
     if (hw) events.push(...this.endHand(hw, this.trucoValue(), 'bazas'));
     return { ok: true, events };
   }
-  // Fin de la mano: primero se muestra y se anota el envido (como en la mesa, el envido se cobra antes que el truco)
-  endHand(winner, points, reason, quitter = null) {
+  // Fin de la mano. Si alguien ganó el envido y le quedan cartas del tanto en la mano, tiene MUESTRA_SEG segundos
+  // para tirarlas a la mesa; hasta entonces no se anota nada (el envido se cobra antes que el truco).
+  endHand(winner, points, reason) {
     this.pending = [];
-    const m = this.settleEnvido(reason, quitter);
-    this.addPoints(winner, points);
     this.handOver = { winner, points, reason };
-    const ev = { type: 'handEnd', winner, points, reason };
-    return m ? [m, ev] : [ev];
+    const ev = { type: 'handEnd', winner, points, reason }, r = this.envido.result;
+    if (r && r.pendiente) {
+      const need = this.envidoPorMostrar(r.winner).map((c) => c.id);
+      if (need.length) {
+        this.muestra = { by: r.winner, need, shown: [], trucoTo: winner, trucoPts: points };
+        return [{ type: 'mostrar', by: r.winner, need: need.length, seconds: MUESTRA_SEG }, ev];
+      }
+      const m = this.settleEnvido(true);   // ya las jugó todas: están a la vista
+      this.addPoints(winner, points);
+      return [m, ev];
+    }
+    this.addPoints(winner, points);
+    return [ev];
   }
   addPoints(p, n) {
     this.scores[p] = Math.min(this.target, this.scores[p] + n);
     if (this.scores[p] >= this.target && !this.over) this.over = p;
   }
 
-  /** Canta o responde. Devuelve {ok, reason?, label, kind, events}.
-   *  opts.mostrar: al irse al mazo, muestra antes las cartas del envido (lo usa el tiempo cumplido, que no castiga). */
-  sing(key, by, opts = {}) {
+  /** Canta o responde. Devuelve {ok, reason?, label, kind, events}. */
+  sing(key, by) {
     const c = CANTO_INFO[key];
     if (!c) return { ok: false, reason: 'desconocido' };
     if (this.over || this.handOver) return { ok: false, reason: 'La mano ya terminó' };
@@ -248,7 +288,7 @@ class TrucoGame {
           this.envido.closed = true; this.envido.status = 'no quiero'; this.envido.result = { winner: top.by, points: ep, refused: true };
           this.addPoints(top.by, ep); events.push({ type: 'envido', winner: top.by, points: ep, refused: true });
         }
-        events.push(...this.endHand(OTHER[by], pts, 'mazo', opts.mostrar ? null : by));
+        events.push(...this.endHand(OTHER[by], pts, 'mazo'));
         return ok('aviso', events);
       }
     }
@@ -428,4 +468,4 @@ const FRASES = {
 };
 const frase = (k, rng = Math.random) => { const l = FRASES[k]; return l ? l[Math.floor(rng() * l.length)] : null; };
 
-if (typeof module !== 'undefined') module.exports = { winProb2, Perfil, makeDeck, shuffle, trucoRank, envidoPoints, envidoCards, handWinner, TrucoGame, Bot, CANTO_INFO, OTHER, FRASES, frase };
+if (typeof module !== 'undefined') module.exports = { MUESTRA_SEG, winProb2, Perfil, makeDeck, shuffle, trucoRank, envidoPoints, envidoCards, handWinner, TrucoGame, Bot, CANTO_INFO, OTHER, FRASES, frase };

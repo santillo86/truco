@@ -69,7 +69,7 @@ test('apuestas de envido: secuencias legales y puntos (querido / no querido)', (
       const keys = seq.split(','); let by = g.mano;
       for (const k of keys) { assert.ok(g.sing(k, by).ok, `${seq}: ${k}`); by = by === 'yo' ? 'rival' : 'yo'; }
       const before = { ...g.scores }; assert.ok(g.sing(ans, by).ok);
-      if (ans === 'quiero') { while (g.declare) { const w = g.actor(); g.declareTantos(w, 'tantos'); } g.settleEnvido(); }   // se anota al mostrar
+      if (ans === 'quiero') { while (g.declare) { const w = g.actor(); g.declareTantos(w, 'tantos'); } g.settleEnvido(true); }   // se anota al mostrar
       const gained = g.scores.yo + g.scores.rival - before.yo - before.rival;
       assert.strictEqual(gained, ans === 'quiero' ? q : nq, `${seq} ${ans}`);
     }
@@ -86,10 +86,10 @@ test('apuestas de envido: secuencias legales y puntos (querido / no querido)', (
 
 test('falta envido a 30: en malas gana el partido; en buenas, lo que le falta al puntero', () => {
   const g = new TrucoGame({ target: 30, rng: seeded(11) }); const m = g.mano, o = m === 'yo' ? 'rival' : 'yo';
-  g.scores = { yo: 8, rival: 12 }; g.sing('falta', m); g.sing('quiero', o); while (g.declare) g.declareTantos(g.actor(), 'tantos');
+  g.scores = { yo: 8, rival: 12 }; g.sing('falta', m); g.sing('quiero', o); while (g.declare) g.declareTantos(g.actor(), 'tantos'); g.muestraAuto();
   assert.ok(g.over, 'en malas la falta define el partido'); assert.strictEqual(g.scores[g.over], 30);
   const g2 = new TrucoGame({ target: 30, rng: seeded(12) }); const m2 = g2.mano, o2 = m2 === 'yo' ? 'rival' : 'yo';
-  g2.scores = { yo: 18, rival: 10 }; g2.sing('falta', m2); g2.sing('quiero', o2); while (g2.declare) g2.declareTantos(g2.actor(), 'tantos');
+  g2.scores = { yo: 18, rival: 10 }; g2.sing('falta', m2); g2.sing('quiero', o2); while (g2.declare) g2.declareTantos(g2.actor(), 'tantos'); g2.muestraAuto();
   const w = g2.envido.result.winner; assert.strictEqual(g2.envido.result.points, 12); assert.ok(!g2.over || g2.scores[w] === 30);
 });
 
@@ -116,7 +116,7 @@ test('el envido está primero: se resuelve y vuelve el truco pendiente', () => {
   assert.ok(g.sing('envido', o).ok);
   assert.strictEqual(g.actor(), m, 'contesta el envido el que cantó truco');
   assert.ok(!g.play(m, g.hands[m][0].id).ok, 'con cantos pendientes no se juega');
-  g.sing('quiero', m); while (g.declare) g.declareTantos(g.actor(), 'tantos');
+  g.sing('quiero', m); while (g.declare) g.declareTantos(g.actor(), 'tantos'); g.muestraAuto();
   assert.strictEqual(g.pending.length, 1); assert.strictEqual(g.pending[0].family, 'truco'); assert.strictEqual(g.actor(), o);
 });
 
@@ -169,6 +169,7 @@ test('la IA solo propone acciones legales (cientos de partidas, cinco niveles)',
     const A = { yo: IA.agentFor(lv[k % 5], 'al azar', new IA.OpponentModel(), rng), rival: IA.agentFor(lv[(k + 2) % 5], 'al azar', new IA.OpponentModel(), rng) };
     let guard = 0;
     while (!g.over && guard++ < 2000) {
+      if (g.muestra) { g.muestraAuto(); continue; }
       if (g.handOver) { g.newHand(); continue; }
       const who = g.actor(), v = IA.observe(g, who), ag = A[who]; decisions++;
       if (g.declare) { assert.ok(g.declareTantos(who, IA.declare(v)).ok); continue; }

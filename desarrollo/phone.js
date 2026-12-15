@@ -127,7 +127,10 @@ const Phone = {
       this.flying = null; this.render(true);
     }, 170);
   },
-  canPlay() { return UI.started && !Director.paused && !Director.rivalBusy && !(Mesa4.on && Mesa4.busy) && game.canPlay('yo') && !Shuffle.anim && !Turn.dealing(); },
+  canPlay() {
+    if (UI.started && !Director.paused && !Mesa4.on && game.muestra?.by === 'yo') return true;   // terminada la mano: tus cartas del tanto, a la mesa
+    return UI.started && !Director.paused && !Director.rivalBusy && !(Mesa4.on && Mesa4.busy) && game.canPlay('yo') && !Shuffle.anim && !Turn.dealing();
+  },
   render(force = false) {
     if (!this.on || !UI.started) return;
     // tus cartas: se redibujan cuando cambian; se apagan si no es tu turno
@@ -147,7 +150,7 @@ const Phone = {
     this.mode = mode;
     const cls = [mode, mine ? 'mine' : '', mine && Turn.left <= 10 ? 'low' : '', Turn.who ? 'timed' : ''].filter(Boolean).join(' ');
     if (cls !== this.cls) { this.cls = cls; this.status.className = cls; }
-    this.status.querySelector('.bar i').style.width = `${Math.max(0, Math.min(1, Turn.left / (settings.turnSeconds || 60))) * 100}%`;
+    this.status.querySelector('.bar i').style.width = `${Math.max(0, Math.min(1, Turn.left / (Turn.total || settings.turnSeconds || 60))) * 100}%`;
     const who = $('turnWho').textContent, time = Turn.who ? $('turnTime').textContent : '', manoTag = game.mano !== 'yo' || !!game.bazas?.length;
     const tSig = who + '|' + time + '|' + manoTag;
     if (this.tSig !== tSig) { this.tSig = tSig; const t = this.status.querySelector('.turn'); t.querySelector('b').textContent = who; t.querySelector('.t').textContent = time; t.querySelector('.tag').hidden = manoTag; }

@@ -93,6 +93,7 @@ class TrucoGame4 {
     if (d.order[d.step] !== s) return { ok: false, reason: 'Todavía no te toca decir los tantos' };
     const team = TEAM4[s], opp = team === 'yo' ? 'rival' : 'yo';
     if (what === 'tantos' && d.step > 0 && d.pts[s] <= d.best[opp]) what = 'buenas';
+    if (what === 'buenas' && d.step > 0 && d.pts[s] > d.best[opp]) what = 'tantos';   // con más tantos no se puede decir "son buenas"
     const events = [];
     if (what === 'tantos') { d.said[s] = d.pts[s]; d.best[team] = Math.max(d.best[team], d.pts[s]); if (d.pts[s] > d.best[opp]) d.lead = team; }
     else d.said[s] = what === 'buenas' ? 'buenas' : null;
